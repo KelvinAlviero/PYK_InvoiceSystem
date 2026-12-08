@@ -1,13 +1,12 @@
 import { t } from '../../i18n.js';
 
-export function TopBarComponent({ showSidebarButton = true } = {}) {
+// Shown on every page after login (not on the login / registration pages).
+export function TopBarComponent() {
     return  `
         <header class="top-bar" aria-label="Top navigation">
             <img class="top-bar-image" src="assets/payakumbuh-logo.png" alt="Payakumbuh">
 
-
-            ${showSidebarButton ? `
-                <button
+            <button
                 class="sidebar-toggle"
                 type="button"
                 aria-label="${t('nav.openSidebar')}"
@@ -22,7 +21,6 @@ export function TopBarComponent({ showSidebarButton = true } = {}) {
                     stroke-width="2"></path>
                 </svg>
             </button>
-            ` : ""}
         </header>
     `;
 }

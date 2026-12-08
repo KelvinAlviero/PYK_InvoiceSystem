@@ -1,0 +1,130 @@
+/* Treasury page only: transfer form grid and payment-proof upload.
+   The list/detail layout it shares with AP Verification is in global.css. */
+
+.transfer-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px 16px;
+}
+
+.transfer-proof-field {
+    display: grid;
+    min-width: 0;
+    grid-column: 1 / -1;
+    gap: 6px;
+}
+
+.proof-file-card {
+    display: flex;
+    min-width: 0;
+    min-height: 39px;
+    padding: 5px 8px;
+    align-items: center;
+    gap: 9px;
+    border-radius: 8px;
+    background-color: #d9d9d9;
+    color: #252525;
+}
+
+.proof-file-type {
+    display: inline-grid;
+    width: 23px;
+    height: 27px;
+    flex: 0 0 23px;
+    place-items: center;
+    border-radius: 4px;
+    background-color: #ed2638;
+    color: #fff;
+    font-size: 7px;
+    font-weight: 700;
+}
+
+.proof-file-name {
+    min-width: 0;
+    overflow: hidden;
+    flex: 1;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.proof-file-status {
+    flex-shrink: 0;
+    color: #a33;
+    font-size: 9px;
+}
+
+.proof-file-status.is-ready {
+    color: #008a48;
+}
+
+.proof-choose-button {
+    display: inline-flex;
+    min-height: 25px;
+    padding: 0 10px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background-color: #fff;
+    color: var(--color-accent-dark);
+    cursor: pointer;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.proof-choose-button:hover {
+    background-color: #f4e5e8;
+}
+
+.proof-choose-button:focus-within,
+.proof-choose-button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.proof-preview {
+    display: flex;
+    max-height: 110px;
+    margin-top: 4px;
+    padding: 6px;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    border-radius: 6px;
+    background-color: rgb(255 255 255 / 12%);
+    color: #fff;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.proof-preview[hidden] {
+    display: none;
+}
+
+.proof-preview img {
+    max-width: 100%;
+    max-height: 96px;
+    border-radius: 4px;
+    object-fit: contain;
+}
+
+.proof-help {
+    margin: 5px 0 0;
+    color: rgb(255 255 255 / 68%);
+    font-size: 8px;
+}
+
+@media (max-width: 480px) {
+    .transfer-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .transfer-proof-field {
+        grid-column: auto;
+    }
+
+    .proof-file-card {
+        flex-wrap: wrap;
+    }
+}

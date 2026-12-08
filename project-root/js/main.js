@@ -1,4 +1,4 @@
-import { TopBarComponent } from './Views/components/TopBar.js';
+import { TopBarComponent } from './Views/components/TopBar.js?v=2';
 import { SidebarComponent } from './Views/components/SideBar.js?v=2';
 import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=8';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
@@ -201,7 +201,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
     }
 
     appContainer.innerHTML = `
-        ${TopBarComponent({ showSidebarButton: !isLoginView })}
+        ${isLoginView ? '' : TopBarComponent()}
         <main class="page-content">
             ${currentView}
         </main>
