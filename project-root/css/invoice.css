@@ -427,7 +427,7 @@
     border-radius: 16px;
     outline-offset: 2px;
     background-color: #d9d9d9;
-    color: #292929;
+    color: var(--color-input-text);
     font: inherit;
     font-size: 9px;
 }
@@ -820,7 +820,7 @@
     border: 0;
     border-radius: 12px;
     background-color: #d9d9d9;
-    color: #292929;
+    color: var(--color-input-text);
     font: inherit;
     font-size: 11px;
     resize: vertical;

@@ -332,7 +332,7 @@ body {
     border: 0;
     border-radius: 6px;
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
     font: inherit;
     resize: vertical;
 }
@@ -347,12 +347,12 @@ body {
 
 .login-card input {
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
 }
 
 .login-card select {
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
 }
 
 .login-checkbox {
@@ -562,7 +562,7 @@ body {
     border: 1px solid rgb(148 11 37 / 35%);
     border-radius: 5px;
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
     font: inherit;
 }
 
@@ -682,7 +682,7 @@ body.invoice-modal-open .invoice-modal {
     border: 0;
     border-radius: 6px;
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
     font: inherit;
 }
 

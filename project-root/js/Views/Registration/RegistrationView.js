@@ -1,5 +1,5 @@
 import { t } from '../../i18n.js';
-import { registrationSteps } from './registrationSteps.js';
+import { registrationSteps } from './registrationSteps.js?v=2';
 
 export function RegistrationView(registerStep = 1, registrationData = {}) {
     const currentStep = registrationSteps[registerStep - 1] ?? registrationSteps[0];

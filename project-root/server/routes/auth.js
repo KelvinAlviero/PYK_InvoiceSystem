@@ -1,13 +1,11 @@
 import express from 'express';
 import multer from 'multer';
 import { rateLimit } from 'express-rate-limit';
-import { config } from '../config.js';
 import { query, withTransaction } from '../db.js';
 import { HttpError, loginBlockReason, publicUser, requireLogin } from '../lib/auth.js';
 import { burnPasswordCheck, hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from '../lib/passwords.js';
 import { createSession, destroySession } from '../lib/sessions.js';
 import { requestLanguage, translate } from '../lib/messages.js';
-import { removeFolder, saveFile } from '../lib/storage.js';
 
 export const authRouter = express.Router();
 
@@ -86,70 +84,42 @@ authRouter.get('/me', requireLogin, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Vendor registration (multipart/form-data: text fields + PDF files)
+// Vendor registration (JSON or form fields). Two short steps in the form:
+//   1. company name (Nama PT), login email + password, PIC name + number
+//   2. two bank accounts
+// The other company columns (address, NPWP, owner, documents...) are left empty.
 // Creates a company in 'pending' status; the vendor cannot log in until
 // Verification approves it.
 // ---------------------------------------------------------------------------
 
-// form field name -> documents.document_type
-const DOCUMENT_FIELDS = {
-    termsDocument: 'terms_of_payment',
-    companyDocument: 'company_information',
-    bankDocument: 'bank_information',
-    extrasDocument: 'extras',
-    businessLicenseDocument: 'business_license',
-    taxDocument: 'tax_document',
-    identityDocument: 'identity_document',
-    establishmentDeedDocument: 'establishment_deed',
-    ministryApprovalDocument: 'ministry_approval'
-};
-
-const ALWAYS_REQUIRED_DOCUMENTS = [
-    'termsDocument', 'companyDocument', 'bankDocument', 'extrasDocument',
-    'businessLicenseDocument', 'taxDocument', 'identityDocument'
-];
-const LEGAL_ENTITY_DOCUMENTS = ['establishmentDeedDocument', 'ministryApprovalDocument'];
-
-const BUSINESS_TYPES = ['Usaha Berbadan Hukum', 'Usaha Perseorangan'];
 const BANKS = ['BCA', 'BRI', 'BNI', 'Mandiri'];
 
 const TEXT_FIELDS = [
-    'email', 'password', 'entity', 'vendorName', 'street', 'block',
-    'province', 'cityRegency', 'village', 'phone', 'companyNpwp', 'companyEmail',
-    'ownerName', 'ownerContact', 'salesPerson', 'salesContact', 'businessType',
+    'email', 'password', 'vendorName', 'picName', 'picContact',
     'bankOneName', 'bankOneNumber', 'bankOneOwner',
     'bankTwoName', 'bankTwoNumber', 'bankTwoOwner'
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: {
-        fileSize: config.maxFileBytes,
-        files: Object.keys(DOCUMENT_FIELDS).length,
-        fields: 60,
-        fieldSize: 10 * 1024
-    }
-}).fields(Object.keys(DOCUMENT_FIELDS).map((name) => ({ name, maxCount: 1 })));
+// The form still posts multipart/form-data; no files are accepted any more.
+const parseForm = multer({ limits: { files: 0, fields: 30, fieldSize: 10 * 1024 } }).none();
 
 function parseUpload(req, res) {
     return new Promise((resolve, reject) => {
-        upload(req, res, (error) => {
+        parseForm(req, res, (error) => {
             if (!error) {
                 return resolve();
             }
             if (error instanceof multer.MulterError) {
-                return reject(error.code === 'LIMIT_FILE_SIZE'
-                    ? new HttpError(400, 'validation.fileTooLarge')
-                    : new HttpError(400, 'validation.uploadRejected', { reason: error.message }));
+                return reject(new HttpError(400, 'validation.uploadRejected', { reason: error.message }));
             }
             reject(error);
         });
     });
 }
 
-function validateRegistration(body, files) {
+function validateRegistration(body) {
     const data = {};
     for (const field of TEXT_FIELDS) {
         const value = String(body[field] ?? '').trim();
@@ -163,78 +133,33 @@ function validateRegistration(body, files) {
     }
     data.password = String(body.password); // do not trim passwords
 
-    if (body.termsAccepted !== 'on' && body.termsAccepted !== 'true') {
-        throw new HttpError(400, 'validation.termsRequired');
-    }
-    if (!EMAIL_PATTERN.test(data.email) || !EMAIL_PATTERN.test(data.companyEmail)) {
-        throw new HttpError(400, 'validation.invalidEmails');
+    if (!EMAIL_PATTERN.test(data.email)) {
+        throw new HttpError(400, 'validation.invalidEmail');
     }
     if (data.password.length < MIN_PASSWORD_LENGTH) {
         throw new HttpError(400, 'validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH });
     }
-    if (!BUSINESS_TYPES.includes(data.businessType)) {
-        throw new HttpError(400, 'validation.invalidBusinessType');
-    }
     if (!BANKS.includes(data.bankOneName) || !BANKS.includes(data.bankTwoName)) {
         throw new HttpError(400, 'validation.invalidBank');
     }
-    for (const field of ['province', 'cityRegency', 'village']) {
-        if (!/^\d+$/.test(data[field])) {
-            throw new HttpError(400, 'validation.chooseRegion');
-        }
-    }
-
-    const requiredDocuments = data.businessType === 'Usaha Berbadan Hukum'
-        ? [...ALWAYS_REQUIRED_DOCUMENTS, ...LEGAL_ENTITY_DOCUMENTS]
-        : ALWAYS_REQUIRED_DOCUMENTS;
-
-    const documents = requiredDocuments.map((field) => {
-        const file = files?.[field]?.[0];
-        if (!file) {
-            throw new HttpError(400, 'validation.missingDocument', { field });
-        }
-        // Check the bytes, not just the name/type the browser claims.
-        if (file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
-            throw new HttpError(400, 'validation.notPdf', { name: file.originalname });
-        }
-        return { documentType: DOCUMENT_FIELDS[field], file };
-    });
-
-    return { data, documents };
+    return data;
 }
 
 authRouter.post('/register', registerLimiter, async (req, res) => {
-    await parseUpload(req, res);
-    const { data, documents } = validateRegistration(req.body ?? {}, req.files);
-
-    const regionCheck = await query(
-        `SELECT 1 FROM villages v JOIN cities c ON c.id = v.city_id
-          WHERE v.id = $1 AND c.id = $2 AND c.province_id = $3`,
-        [data.village, data.cityRegency, data.province]
-    );
-    if (regionCheck.rowCount === 0) {
-        throw new HttpError(400, 'validation.regionMismatch');
+    if (req.is('multipart/form-data')) {
+        await parseUpload(req, res);
     }
-
+    const data = validateRegistration(req.body ?? {});
     const passwordHash = await hashPassword(data.password);
-    let companyFolder = null;
 
     try {
         const company = await withTransaction(async (client) => {
+            // The login email doubles as the company email (notifications show it).
             const { rows: [company] } = await client.query(
-                `INSERT INTO companies (
-                    entity, vendor_name, street, block, province_id, city_id, village_id,
-                    phone, company_npwp, company_email, owner_name, owner_contact,
-                    sales_person, sales_contact, business_type
-                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                `INSERT INTO companies (vendor_name, company_email, sales_person, sales_contact)
+                 VALUES ($1, $2, $3, $4)
                  RETURNING id, vendor_code`,
-                [
-                    data.entity, data.vendorName, data.street, data.block,
-                    data.province, data.cityRegency, data.village,
-                    data.phone, data.companyNpwp, data.companyEmail,
-                    data.ownerName, data.ownerContact, data.salesPerson, data.salesContact,
-                    data.businessType
-                ]
+                [data.vendorName, data.email, data.picName, data.picContact]
             );
 
             await client.query(
@@ -253,17 +178,6 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
                 ]
             );
 
-            companyFolder = `companies/${company.id}`;
-            for (const { documentType, file } of documents) {
-                const storageKey = `${companyFolder}/${documentType}.pdf`;
-                await saveFile(storageKey, file.buffer);
-                await client.query(
-                    `INSERT INTO documents (company_id, document_type, original_name, storage_key, mime_type, size_bytes)
-                     VALUES ($1, $2, $3, $4, 'application/pdf', $5)`,
-                    [company.id, documentType, file.originalname.slice(0, 255), storageKey, file.size]
-                );
-            }
-
             return company;
         });
 
@@ -273,9 +187,6 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
             message: translate(requestLanguage(req), 'auth.registered')
         });
     } catch (error) {
-        if (companyFolder) {
-            await removeFolder(companyFolder).catch(() => {});
-        }
         if (error.code === '23505' && error.constraint === 'users_email_unique') {
             throw new HttpError(409, 'auth.emailTaken');
         }

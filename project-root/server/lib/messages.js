@@ -136,7 +136,7 @@ const messages = {
 // Readable names for form fields that appear in "missing field" messages.
 const FIELD_LABELS = {
     id: {
-        email: 'Email', password: 'Kata sandi', entity: 'Entitas', vendorName: 'Nama Vendor',
+        email: 'Email', password: 'Kata sandi', entity: 'Entitas', vendorName: 'Nama PT', picName: 'Nama PIC', picContact: 'Nomor PIC',
         street: 'Jalan', block: 'Blok', province: 'Provinsi', cityRegency: 'Kota/Kabupaten',
         village: 'Kelurahan/Desa', phone: 'Nomor Telepon', companyNpwp: 'NPWP Perusahaan',
         companyEmail: 'Email Perusahaan', ownerName: 'Pemilik', ownerContact: 'Kontak Pemilik',
@@ -153,7 +153,7 @@ const FIELD_LABELS = {
         supplierInvoice: 'Invoice Supplier', deliveryNote: 'Surat Jalan', taxInvoice: 'Faktur Pajak'
     },
     en: {
-        email: 'Email', password: 'Password', entity: 'Entity', vendorName: 'Vendor Name',
+        email: 'Email', password: 'Password', entity: 'Entity', vendorName: 'Company Name (PT)', picName: 'PIC Name', picContact: 'PIC Number',
         street: 'Street', block: 'Block', province: 'Province', cityRegency: 'City/Regency',
         village: 'Village', phone: 'Phone Number', companyNpwp: 'Company NPWP',
         companyEmail: 'Company Email', ownerName: 'Owner', ownerContact: 'Owner Contact',

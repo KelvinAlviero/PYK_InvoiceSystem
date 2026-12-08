@@ -389,7 +389,7 @@
     border: 0;
     border-radius: 6px;
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
     font: inherit;
     font-weight: 400;
 }

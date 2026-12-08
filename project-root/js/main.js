@@ -3,7 +3,8 @@ import { SidebarComponent } from './Views/components/SideBar.js?v=2';
 import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=8';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
 import { LoginView } from './Views/Login/LoginView.js';
-import { RegistrationView } from './Views/Registration/RegistrationView.js';
+import { RegistrationView } from './Views/Registration/RegistrationView.js?v=2';
+import { registrationSteps } from './Views/Registration/registrationSteps.js?v=2';
 import { collectRegistrationData } from './Views/Registration/registrationState.js';
 import { submitRegistration } from './Views/Registration/registrationService.js';
 import { TreasuryView } from './Views/Treasury/TreasuryView.js?v=5';
@@ -47,74 +48,12 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-// options: [{ id, name }] from the regions API. Values are ids; labels are names.
-function setSelectOptions(select, options, placeholder) {
-    select.innerHTML = `
-        <option value="" selected disabled>${escapeHtml(placeholder)}</option>
-        ${options.map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.name)}</option>`).join('')}
-    `;
-    select.disabled = options.length === 0;
-}
-
-function resetSelect(select, placeholder) {
-    select.innerHTML = `<option value="" selected disabled>${escapeHtml(placeholder)}</option>`;
-    select.disabled = true;
-}
-
-async function loadRegionOptions(select, path, placeholder) {
-    try {
-        const options = await apiRequest(path);
-        setSelectOptions(select, options, options.length ? placeholder : t('region.none'));
-    } catch {
-        resetSelect(select, t('region.failed'));
-    }
-}
-
-// Cascading Provinsi -> Kota/Kabupaten -> Kelurahan/Desa, restoring earlier choices
-// when the user comes back to this step.
-async function attachLocationListeners() {
-    const provinceSelect = document.querySelector('#company-province');
-    const citySelect = document.querySelector('#company-city');
-    const villageSelect = document.querySelector('#company-village');
-
-    if (!provinceSelect || !citySelect || !villageSelect) {
-        return;
-    }
-
-    async function loadCities(provinceId) {
-        resetSelect(citySelect, t('common.loading'));
-        resetSelect(villageSelect, t('region.chooseVillage'));
-        await loadRegionOptions(citySelect, `/regions/provinces/${encodeURIComponent(provinceId)}/cities`, t('region.chooseCity'));
-    }
-
-    async function loadVillages(cityId) {
-        resetSelect(villageSelect, t('common.loading'));
-        await loadRegionOptions(villageSelect, `/regions/cities/${encodeURIComponent(cityId)}/villages`, t('region.chooseVillage'));
-    }
-
-    provinceSelect.addEventListener('change', () => loadCities(provinceSelect.value));
-    citySelect.addEventListener('change', () => loadVillages(citySelect.value));
-
-    await loadRegionOptions(provinceSelect, '/regions/provinces', t('region.chooseProvince'));
-
-    const { province, cityRegency, village } = registrationData;
-    if (province) {
-        provinceSelect.value = province;
-        await loadCities(province);
-        if (cityRegency) {
-            citySelect.value = cityRegency;
-            await loadVillages(cityRegency);
-            villageSelect.value = village ?? '';
-        }
-    }
-}
-
 function restoreRegistrationFields() {
     Object.entries(registrationData).forEach(([name, value]) => {
         const field = document.querySelector(`[name="${name}"]`);
 
-        if (!field || field.tagName === 'SELECT' && field.disabled) {
-            return; // region selects are restored by attachLocationListeners
+        if (!field) {
+            return;
         }
 
         if (field.type === 'file') {
@@ -280,9 +219,6 @@ function renderApp(activeView = 'user', authMode = 'login') {
     if (isLoginView && authMode === 'register') {
         restoreRegistrationFields();
     }
-    if (isLoginView && authMode === 'register' && registrationStep === 2) {
-        attachLocationListeners();
-    }
     if (activeView === 'user') {
         attachInvoiceModalListeners();
     }
@@ -338,7 +274,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
             try {
                 const currentData = await collectRegistrationData(submittedForm);
 
-                if (isRegistering && registrationStep < 5) {
+                if (isRegistering && registrationStep < registrationSteps.length) {
                     registrationData = { ...registrationData, ...currentData };
                     registrationStep += 1;
                     renderApp('login', 'register');
