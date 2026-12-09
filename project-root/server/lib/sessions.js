@@ -17,7 +17,9 @@ function cookieOptions() {
     };
 }
 
-export async function createSession(res, userId) {
+// remember = false gives a browser-session cookie: it is dropped when the browser
+// closes. The server-side session still expires after config.sessionHours either way.
+export async function createSession(res, userId, { remember = true } = {}) {
     const token = crypto.randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + config.sessionHours * 60 * 60 * 1000);
 
@@ -26,7 +28,7 @@ export async function createSession(res, userId) {
         [hashToken(token), userId, expiresAt]
     );
 
-    res.cookie(SESSION_COOKIE, token, { ...cookieOptions(), expires: expiresAt });
+    res.cookie(SESSION_COOKIE, token, remember ? { ...cookieOptions(), expires: expiresAt } : cookieOptions());
 }
 
 export async function destroySession(req, res) {

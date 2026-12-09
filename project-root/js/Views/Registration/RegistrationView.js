@@ -1,5 +1,5 @@
 import { t } from '../../i18n.js';
-import { registrationSteps } from './registrationSteps.js';
+import { registrationSteps } from './registrationSteps.js?v=2';
 
 export function RegistrationView(registerStep = 1, registrationData = {}) {
     const currentStep = registrationSteps[registerStep - 1] ?? registrationSteps[0];
@@ -9,6 +9,10 @@ export function RegistrationView(registerStep = 1, registrationData = {}) {
 
     return `
         <section class="login-page" aria-label="${t('register.ariaLabel')}">
+            <div class="login-hero">
+                <p class="login-welcome">${t('login.welcome')}</p>
+                <p class="login-brand">${t('login.brand')}</p>
+            </div>
             <form class="login-card" data-auth-mode="register" data-register-step="${registerStep}">
                 <div class="login-card-fields">
                     <h1>${t(currentStep.titleKey)}</h1>

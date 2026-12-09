@@ -32,7 +32,10 @@ const messages = {
         'validation.fieldTooLong': 'Isian terlalu panjang: {field}.',
         'validation.missingDocument': 'Dokumen wajib belum diunggah: {field}.',
         'validation.notPdf': '{name} bukan file PDF.',
-        'validation.fileTooLarge': 'Setiap PDF maksimal 5 MB.',
+        'validation.fileTooLarge': 'Setiap file maksimal 5 MB.',
+        'validation.badFileType': '{name} harus berupa file PDF, PNG, atau JPEG.',
+        'validation.unsafePdf': '{name} berisi skrip atau perintah otomatis dan ditolak. Simpan ulang sebagai PDF biasa.',
+        'validation.brokenImage': '{name} rusak atau bukan gambar PNG/JPEG yang valid.',
         'validation.uploadRejected': 'Unggahan ditolak: {reason}',
         'validation.termsRequired': 'Anda harus menyetujui Syarat Pembayaran.',
         'validation.invalidEmails': 'Masukkan alamat email yang valid.',
@@ -43,7 +46,8 @@ const messages = {
         'validation.invalidBank': 'Nama bank tidak valid.',
         'validation.chooseRegion': 'Pilih provinsi, kota, dan kelurahan dari daftar.',
         'validation.regionMismatch': 'Provinsi, kota, dan kelurahan yang dipilih tidak cocok.',
-        'validation.invalidAmount': 'Jumlah harus berupa angka positif (Rupiah), contoh: 48500000.',
+        'validation.invalidAmount': 'Jumlah harus berupa angka positif (Rupiah), contoh: 48.500.000.',
+        'validation.invalidBranch': 'Pilih cabang dari daftar: {options}.',
 
         'users.currentPasswordWrong': 'Kata sandi saat ini salah.',
         'users.invalidStaffRole': 'Role harus salah satu dari: {options}. Vendor mendaftar sendiri.',
@@ -93,7 +97,10 @@ const messages = {
         'validation.fieldTooLong': 'Field is too long: {field}.',
         'validation.missingDocument': 'Missing required document: {field}.',
         'validation.notPdf': '{name} is not a PDF file.',
-        'validation.fileTooLarge': 'Each PDF must be 5 MB or smaller.',
+        'validation.fileTooLarge': 'Each file must be 5 MB or smaller.',
+        'validation.badFileType': '{name} must be a PDF, PNG or JPEG file.',
+        'validation.unsafePdf': '{name} contains scripts or automatic actions and was rejected. Save it again as a plain PDF.',
+        'validation.brokenImage': '{name} is damaged or not a valid PNG/JPEG image.',
         'validation.uploadRejected': 'Upload rejected: {reason}',
         'validation.termsRequired': 'You must accept the Terms of Payment.',
         'validation.invalidEmails': 'Please enter valid email addresses.',
@@ -104,7 +111,8 @@ const messages = {
         'validation.invalidBank': 'Invalid bank name.',
         'validation.chooseRegion': 'Please choose a province, city and village from the lists.',
         'validation.regionMismatch': 'The chosen province, city and village do not match.',
-        'validation.invalidAmount': 'Amount must be a positive number (Rupiah), e.g. 48500000.',
+        'validation.invalidAmount': 'Amount must be a positive number (Rupiah), e.g. 48.500.000.',
+        'validation.invalidBranch': 'Choose a branch from the list: {options}.',
 
         'users.currentPasswordWrong': 'Current password is incorrect.',
         'users.invalidStaffRole': 'Role must be one of: {options}. Vendors register themselves.',
@@ -136,7 +144,7 @@ const messages = {
 // Readable names for form fields that appear in "missing field" messages.
 const FIELD_LABELS = {
     id: {
-        email: 'Email', password: 'Kata sandi', entity: 'Entitas', vendorName: 'Nama Vendor',
+        email: 'Email', password: 'Kata sandi', entity: 'Entitas', vendorName: 'Nama PT', picName: 'Nama PIC', picContact: 'Nomor PIC',
         street: 'Jalan', block: 'Blok', province: 'Provinsi', cityRegency: 'Kota/Kabupaten',
         village: 'Kelurahan/Desa', phone: 'Nomor Telepon', companyNpwp: 'NPWP Perusahaan',
         companyEmail: 'Email Perusahaan', ownerName: 'Pemilik', ownerContact: 'Kontak Pemilik',
@@ -153,7 +161,7 @@ const FIELD_LABELS = {
         supplierInvoice: 'Invoice Supplier', deliveryNote: 'Surat Jalan', taxInvoice: 'Faktur Pajak'
     },
     en: {
-        email: 'Email', password: 'Password', entity: 'Entity', vendorName: 'Vendor Name',
+        email: 'Email', password: 'Password', entity: 'Entity', vendorName: 'Company Name (PT)', picName: 'PIC Name', picContact: 'PIC Number',
         street: 'Street', block: 'Block', province: 'Province', cityRegency: 'City/Regency',
         village: 'Village', phone: 'Phone Number', companyNpwp: 'Company NPWP',
         companyEmail: 'Company Email', ownerName: 'Owner', ownerContact: 'Owner Contact',

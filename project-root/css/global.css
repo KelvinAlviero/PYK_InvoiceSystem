@@ -1,3 +1,11 @@
+/* Used on every page, by every role.
+   Page-specific styles live in login.css, user.css, ap-verification.css,
+   treasury.css and admin.css. Colours and sizes come from variables.css. */
+
+/* ---------------------------------------------------------------------------
+   Page base
+   --------------------------------------------------------------------------- */
+
 * {
     box-sizing: border-box;
 }
@@ -33,127 +41,6 @@ body {
     gap: var(--layout-gap);
 }
 
-.box {
-    width: min(100%, var(--content-width));
-    background-color: var(--color-accent);
-}
-
-.top-box {
-    display: flex;
-    height: clamp(64px, 18vh, 200px);
-    padding-right: clamp(24px, 5vw, 64px);
-    align-items: center;
-    border-radius: var(--box-radius);
-    justify-content: flex-end;
-}
-
-.invoice-button {
-    display: inline-flex;
-    width: 20%;
-    padding: 12px 16px;
-    align-items: center;
-    border: 0;
-    border-radius: 8px;
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    gap: 8px;
-    justify-content: center;
-}
-
-.invoice-button-mark {
-    display: inline-grid;
-    width: 18px;
-    height: 18px;
-    place-items: center;
-    border: 2px solid currentColor;
-    border-radius: 50%;
-    font-size: 15px;
-    line-height: 1;
-}
-
-.invoice-button:focus-visible,
-.table-action:focus-visible,
-.invoice-table input:focus-visible,
-.invoice-table select:focus-visible,
-.invoice-modal button:focus-visible,
-.invoice-modal input:focus-visible {
-    outline: 3px solid var(--color-background);
-    outline-offset: 2px;
-}
-
-.center-box {
-    width: min(100%, var(--content-width));
-    min-height: clamp(220px, 46vh, 560px);
-    height: 100%;
-    min-width: 0;
-    overflow: hidden;
-    border-radius: var(--box-radius) var(--box-radius) 0 0;
-    background-color: var(--color-accent);
-}
-
-.invoice-table-wrapper {
-    width: 100%;
-    height: 100%;
-    overflow: auto;
-}
-
-.invoice-table {
-    width: 100%;
-    min-width: 900px;
-    border-collapse: collapse;
-    color: var(--color-background);
-    text-align: left;
-}
-
-.invoice-table th,
-.invoice-table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid rgb(217 217 217 / 35%);
-    white-space: nowrap;
-}
-
-.invoice-table th {
-    position: sticky;
-    top: 0;
-    background-color: var(--color-accent-dark);
-    font-size: 13px;
-}
-
-.invoice-table input,
-.invoice-table select,
-.table-action,
-.table-status {
-    min-height: 34px;
-    padding: 7px 10px;
-    border: 1px solid var(--color-background);
-    border-radius: 5px;
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-    font: inherit;
-}
-
-.table-status {
-    display: inline-block;
-    min-width: 90px;
-    font-weight: 700;
-}
-
-.invoice-table input {
-    width: 100%;
-}
-
-.invoice-table select {
-    min-width: 120px;
-}
-
-.table-action {
-    cursor: pointer;
-    font-weight: 700;
-}
-
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -165,6 +52,284 @@ body {
     white-space: nowrap;
     border: 0;
 }
+
+/* ---------------------------------------------------------------------------
+   Top bar and sidebar (every page after login)
+   --------------------------------------------------------------------------- */
+
+/* Top navigation */
+.top-bar {
+    position: relative;
+    z-index: 5;
+    height: calc(var(--top-bar-height) + var(--top-bar-border-height));
+    flex: 0 0 calc(var(--top-bar-height) + var(--top-bar-border-height));
+    border-bottom: var(--top-bar-border-height) solid var(--color-accent-dark);
+    background-color: var(--color-accent);
+}
+
+.top-bar-image {
+    top: 10%;
+    left: var(--page-gutter);
+    transform: translate(10%, 10%);
+    position: absolute;
+    width: clamp(60px, 10vw, 60px);
+    height: clamp(60px, 7vw, 60px);
+    object-fit: contain;
+}
+
+.sidebar-toggle {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    display: grid;
+    width: 63px;
+    height: 57px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 13px;
+    background-color: var(--color-accent-dark);
+    color: white;
+    cursor: pointer;
+    z-index: 30;
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: var(--color-backdrop);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease, visibility 200ms ease;
+    visibility: hidden;
+    z-index: 10;
+}
+
+/* Sidebar: red panel that slides in from the right (closed until the menu button is
+   pressed). Logo and title, the user's name/role, then the page links. */
+.sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--sidebar-width), 85vw);
+    height: 100vh;
+    height: 100dvh;
+    isolation: isolate;
+    background: linear-gradient(180deg, var(--color-accent) 30%, var(--color-accent-dark) 100%);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 18%);
+    color: #fff;
+    transform: translateX(100%);
+    transition: transform 200ms ease, visibility 200ms ease;
+    visibility: hidden;
+    z-index: 20;
+    overflow-y: auto;
+}
+
+/* Faded artwork along the bottom of the sidebar. */
+.sidebar::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 45%;
+    z-index: -1;
+    background: url("../assets/artwork.png") 12% bottom / auto 100% no-repeat;
+    opacity: 0.18;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+    pointer-events: none;
+}
+
+.sidebar-brand {
+    padding: 28px 24px 24px;
+    background-color: var(--color-accent);   /* same red as the logo file's background */
+    border-bottom: 1px solid rgb(255 255 255 / 18%);
+    text-align: center;
+}
+
+.sidebar-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 10px;
+    background-color: rgb(0 0 0 / 18%);
+    color: #fff;
+    cursor: pointer;
+}
+
+.sidebar-close:hover {
+    background-color: rgb(0 0 0 / 28%);
+}
+
+.sidebar-close:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+/* The logo file has a solid PYK Red square behind it; "lighten" lets the sidebar's
+   own red show through there, so only the white logo is visible. */
+.sidebar-logo {
+    mix-blend-mode: lighten;
+    display: block;
+    width: 140px;
+    height: auto;
+    margin: 0 auto 12px;
+}
+
+.sidebar-title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-transform: uppercase;
+}
+
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 24px;
+    background-color: rgb(0 0 0 / 14%);
+}
+
+.sidebar-avatar {
+    display: grid;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    border-radius: 50%;
+    background-color: #fff;
+    color: var(--color-accent);
+}
+
+.sidebar-user-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 2px;
+}
+
+.sidebar-user-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar-user-role {
+    font-size: 13px;
+    opacity: 0.85;
+}
+
+.sidebar-password-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0 24px;
+}
+
+.sidebar-section-label {
+    padding: 16px 24px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    opacity: 0.7;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 24px;
+    border: 0;
+    border-left: 4px solid transparent;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.nav-item:not(:disabled):hover {
+    background-color: rgb(255 255 255 / 10%);
+}
+
+/* The page you are on: pink row with red text, like the reference design. */
+.nav-item[aria-current="page"],
+.nav-item[aria-current="page"]:hover {
+    border-left-color: var(--color-accent-dark);
+    background-color: #fbe7eb;
+    color: var(--color-accent);
+}
+
+.nav-item:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.nav-item:focus-visible,
+.sidebar-password-link:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -3px;
+}
+
+body.sidebar-open .sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+}
+
+body.sidebar-open .sidebar {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar-backdrop,
+    .sidebar {
+        transition-duration: 0.01ms;
+    }
+}
+
+@media (max-width: 700px) {
+    .top-bar-image {
+        left: 18px;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Profile, change password and Settings pages (every role)
+   --------------------------------------------------------------------------- */
 
 .profile-page-box {
     display: flex;
@@ -255,180 +420,6 @@ body {
     color: var(--color-background) !important;
 }
 
-.page-content:has(.login-page) {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-    grid-template-rows: minmax(0, 1fr);
-    padding: 0;
-    overflow: hidden;
-}
-
-.login-page {
-    flex: 1 1 auto;
-    width: 100%;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    padding-block: 50px;   /* top and bottom */
-    padding-inline: 50px;  /* left and right */
-    overflow: hidden;
-    background-color: var(--color-background);
-}
-
-.login-card {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    min-width: 500px;
-    max-width: 800px;
-    max-height: 800px;
-    flex-direction: column;
-   
-    /*inner box*/
-    padding: 32px;
-    gap: 16px;
-    border-radius: var(--box-radius);
-    background-color: var(--color-accent);
-    color: var(--color-background);
-}
-
-.login-card h1 {
-    margin: 0;
-}
-
-.login-card label {
-    font-weight: 700;
-}
-
-.login-field {
-    display: grid;
-    gap: 8px;
-}
-
-.login-fieldset {
-    display: grid;
-    min-width: 0;
-    gap: 16px;
-    padding: 16px;
-    border: 1px solid rgb(255 255 255 / 45%);
-    border-radius: 6px;
-}
-
-.login-fieldset legend {
-    padding: 0 6px;
-    font-weight: 700;
-}
-
-.login-card input,
-.login-card select,
-.login-card textarea {
-    width: 100%;
-    min-height: 42px;
-    padding: 8px 12px;
-    border: 0;
-    border-radius: 6px;
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-    font: inherit;
-    resize: vertical;
-}
-
-.login-card button {
-    min-height: 42px;
-    padding: 8px 70px;
-    border: 0;
-    border-radius: 6px;
-    font: inherit;
-}
-
-.login-card input {
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-}
-
-.login-card select {
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-}
-
-.login-checkbox {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.login-checkbox input {
-    width: auto;
-    min-height: 0;
-}
-
-.login-card-fields {
-    display: grid;
-    align-content: start;
-    flex: 1 1 auto;
-    min-height: 0;
-    gap: 16px;
-}
-
-.login-page:has(.login-card[data-auth-mode="register"]) {
-    align-items: flex-start;
-    overflow-y: auto;
-}
-
-.login-card[data-auth-mode="register"] {
-    height: auto;
-    max-height: none;
-    margin-block: auto;
-}
-
-.login-card-actions {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.login-register-link {
-    color: var(--color-background);
-    font-size: 13px;
-    text-decoration: underline;
-}
-
-.login-step-count {
-    margin-inline: auto;
-    font-size: 12px;
-}
-
-.login-error {
-    margin: 0;
-    color: #ffd9df;
-    font-size: 13px;
-}
-
-.login-notice {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.login-file-kept {
-    margin: 0;
-    font-size: 12px;
-    opacity: 0.85;
-}
-
-.login-card button {
-    background-color: var(--color-accent-dark);
-    color: var(--color-background);
-    cursor: pointer;
-    font-weight: 700;
-}
-
 @media (max-width: 700px) {
     .profile-page-content {
         align-items: stretch;
@@ -444,49 +435,6 @@ body {
         grid-template-columns: 1fr;
         gap: 4px;
     }
-}
-
-.invoice-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    background-color: var(--color-backdrop);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 200ms ease, visibility 200ms ease;
-    visibility: hidden;
-}
-
-.invoice-modal {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    z-index: 50;
-    width: min(900px, calc(100vw - 32px));
-    max-height: calc(100dvh - 32px);
-    overflow: auto;
-    border-radius: var(--box-radius);
-    background-color: var(--color-background);
-    box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
-    opacity: 0;
-    transform: translate(-50%, -46%);
-    transition: opacity 200ms ease, transform 200ms ease, visibility 200ms ease;
-    visibility: hidden;
-}
-
-.invoice-modal-header {
-    display: flex;
-    min-height: 64px;
-    padding: 14px 20px;
-    align-items: center;
-    justify-content: space-between;
-    background-color: var(--color-accent);
-    color: var(--color-background);
-}
-
-.invoice-modal-header h2 {
-    margin: 0;
-    font-size: 20px;
 }
 
 .profile-page-header {
@@ -508,148 +456,6 @@ body {
     font-weight: 700;
 }
 
-.invoice-modal-close {
-    border: 0;
-    background: transparent;
-    color: var(--color-background);
-    cursor: pointer;
-    font-size: 20px;
-    font-weight: 700;
-}
-
-.invoice-form {
-    padding: 24px;
-}
-
-.invoice-form-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: 24px;
-}
-
-.invoice-form fieldset {
-    min-width: 0;
-    padding: 16px;
-    border: 0;
-    border-radius: 8px;
-    background-color: rgb(255 255 255 / 45%);
-}
-
-.invoice-form legend {
-    padding: 0 6px;
-    color: var(--color-accent-dark);
-    font-weight: 700;
-}
-
-.invoice-details {
-    display: grid;
-    align-content: start;
-    gap: 14px;
-}
-
-.invoice-form label {
-    display: grid;
-    gap: 6px;
-    color: var(--color-accent-dark);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.invoice-form input {
-    width: 100%;
-    min-height: 38px;
-    padding: 8px 10px;
-    border: 1px solid rgb(148 11 37 / 35%);
-    border-radius: 5px;
-    background-color: var(--color-background);
-    color: var(--color-accent-dark);
-    font: inherit;
-}
-
-.invoice-documents {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-    gap: 14px;
-}
-
-.file-field {
-    min-height: 94px;
-    padding: 12px;
-    border-radius: 6px;
-    background-color: var(--color-background);
-}
-
-.file-field.file-selected {
-    background-color: #9BE3A2;
-}
-
-.file-name {
-    display: block;
-    margin-top: 8px;
-    overflow-wrap: anywhere;
-    color: var(--color-accent-dark);
-    font-size: 12px;
-    font-weight: 400;
-}
-
-.file-field input[type="file"] {
-    padding: 6px;
-    border: 0;
-    background: transparent;
-    font-size: 12px;
-}
-
-.invoice-form-actions {
-    display: flex;
-    margin-top: 24px;
-    justify-content: flex-end;
-    gap: 12px;
-}
-
-.invoice-form-actions button {
-    padding: 10px 18px;
-    border: 0;
-    border-radius: 6px;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-}
-
-.invoice-cancel {
-    background-color: transparent;
-    color: var(--color-accent-dark);
-}
-
-.invoice-submit {
-    background-color: var(--color-accent-dark);
-    color: var(--color-background);
-}
-
-body.invoice-modal-open .invoice-modal-backdrop {
-    opacity: 1;
-    pointer-events: auto;
-    visibility: visible;
-}
-
-body.invoice-modal-open .invoice-modal {
-    opacity: 1;
-    transform: translate(-50%, -50%);
-    visibility: visible;
-}
-
-@media (max-width: 700px) {
-    .invoice-form-body {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .invoice-modal-backdrop,
-    .invoice-modal {
-        transition-duration: 0.01ms;
-    }
-}
 /* Change password form (profile page) */
 .password-form {
     display: grid;
@@ -682,7 +488,7 @@ body.invoice-modal-open .invoice-modal {
     border: 0;
     border-radius: 6px;
     background-color: var(--color-background);
-    color: var(--color-accent-dark);
+    color: var(--color-input-text);
     font: inherit;
 }
 
@@ -716,32 +522,6 @@ body.invoice-modal-open .invoice-modal {
 .password-form-actions button:disabled {
     cursor: wait;
     opacity: 0.7;
-}
-
-/* Vendor invoice modal: AP review note and submit errors */
-.invoice-form-review,
-.invoice-form-message {
-    margin: 0 0 12px;
-    color: var(--color-accent-dark);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.invoice-form-message {
-    margin: 12px 0 0;
-    padding: 8px 12px;
-    border-radius: 6px;
-    background-color: var(--color-accent);
-    color: #fff;
-}
-
-.invoice-form-message[hidden],
-.invoice-form-review[hidden] {
-    display: none;
-}
-
-.invoice-form .file-name[href] {
-    color: inherit;
 }
 
 /* Settings page (same frame as the profile page) */
@@ -818,4 +598,636 @@ body.invoice-modal-open .invoice-modal {
     background-color: var(--color-background);
     color: var(--color-accent-dark);
     font-size: 11px;
+}
+
+/* ---------------------------------------------------------------------------
+   Invoice list + detail panels: the layout AP Verification and Treasury share.
+   Changing these changes BOTH pages. (Some classes are named treasury-* but AP uses them too.)
+   --------------------------------------------------------------------------- */
+
+.invoice-layout {
+    --invoice-top-gap: clamp(34px, 14vh, 73px);
+    display: grid;
+    grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+    gap: clamp(28px, 5.6vw, 72px);
+    width: min(88.3%, 1240px);
+    /* Fill the rest of the page down to the bottom edge (span both rows of .page-content
+       so its empty second row and gap don't leave a strip below, or make the page scroll). */
+    grid-row: 1 / -1;
+    align-self: stretch;
+    height: calc(100dvh - var(--top-bar-height) - var(--top-bar-border-height) - var(--layout-gap) - var(--invoice-top-gap));
+    min-height: 344px;
+    margin: var(--invoice-top-gap) auto 0;
+    position: relative;
+    left: 7px;
+}
+
+.invoice-list-panel,
+.invoice-detail-panel {
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 12px 12px 0 0;
+    background-color: var(--color-accent);
+}
+
+.invoice-list-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.invoice-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 54px;
+    min-height: 54px;
+    padding: 0 17px 0 11px;
+    border-bottom: 1px solid rgb(255 255 255 / 78%);
+    background-color: var(--color-accent-dark);
+    color: #fff;
+}
+
+.invoice-list-header h1 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.invoice-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 85px;
+    height: 23px;
+    padding: 0 12px;
+    border-radius: 20px;
+    background-color: var(--color-success);
+    color: #fff;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.invoice-list-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 10px 11px;
+    background-color: var(--color-accent-dark);
+    border-bottom: 1px solid rgb(255 255 255 / 30%);
+}
+
+.invoice-search,
+.invoice-sort {
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: #fff;
+    color: var(--color-input-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.invoice-sort {
+    cursor: pointer;
+}
+
+.invoice-search:focus-visible,
+.invoice-sort:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.invoice-list {
+    /* Keep scrolling inside the invoice column, not on the whole page. */
+    min-height: 0;
+    height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: scroll;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+    padding: 0 4px 18px 0;
+    scrollbar-width: thin;
+    scrollbar-color: #f2a1b0 rgb(255 255 255 / 14%);
+}
+
+.invoice-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.invoice-list::-webkit-scrollbar-track {
+    border-radius: 8px;
+    background-color: rgb(255 255 255 / 14%);
+}
+
+.invoice-list::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-color: #f2a1b0;
+    background-clip: padding-box;
+}
+
+.invoice-list::-webkit-scrollbar-thumb:hover {
+    background-color: #fff;
+    background-clip: padding-box;
+}
+
+.invoice-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 80%;
+    min-height: 76px;
+    margin: 14px auto 16px;
+    padding: 8px 11px 9px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background-color: var(--color-accent-dark);
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.invoice-card:hover {
+    transform: translateY(-1px);
+}
+
+.invoice-card:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.invoice-card.is-selected {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 16%);
+}
+
+.invoice-card-topline,
+.invoice-card-bottomline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.invoice-document-number,
+.invoice-card-vendor,
+.invoice-card-bottomline {
+    font-size: 10px;
+    line-height: 1.25;
+}
+
+.invoice-card-status,
+.invoice-card-bottomline strong {
+    color: #00C879;
+    font-size: 9px;
+    font-weight: 400;
+}
+
+.invoice-card-vendor {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.invoice-card-bottomline strong {
+    font-size: 9px;
+}
+
+.invoice-detail-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.invoice-detail-header {
+    flex: 0 0 49px;
+    min-height: 49px;
+    border-bottom: 1px solid rgb(255 255 255 / 78%);
+    background-color: var(--color-accent-dark);
+}
+
+.invoice-detail-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0 24px 60px;
+    color: #fff;
+}
+
+.empty-detail-message {
+    margin: 0;
+    font-size: clamp(20px, 2.6vw, 24px);
+    font-weight: 400;
+    text-align: center;
+}
+
+@media (max-width: 700px) {
+    .invoice-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        width: calc(100% - 32px);
+        height: auto;
+        min-height: 0;
+        margin: 28px auto 24px;
+        left: 0;
+    }
+
+    .invoice-list-panel {
+        height: 300px;
+        flex: 0 0 300px;
+    }
+
+    .invoice-detail-panel {
+        min-height: 340px;
+    }
+
+    .invoice-detail-body {
+        min-height: 290px;
+        padding: 24px 16px;
+    }
+}
+
+/* Payment / decision form (Treasury pays here; AP reuses it for its review form) */
+.invoice-detail-body.has-payment-form {
+    display: block;
+    overflow-y: auto;
+    padding: 12px clamp(14px, 2vw, 24px) 18px;
+    align-items: initial;
+}
+
+.treasury-payment-content {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    color: #fff;
+}
+
+.treasury-invoice-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 0 4px;
+}
+
+.treasury-summary-main {
+    min-width: 0;
+}
+
+.treasury-document-number {
+    margin: 0 0 5px;
+    color: rgb(255 255 255 / 80%);
+    font-size: 10px;
+}
+
+.treasury-vendor-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-size: clamp(10px, 1.15vw, 13px);
+}
+
+.treasury-vendor-route strong {
+    font-weight: 500;
+}
+
+.treasury-bank-detail,
+.treasury-po-detail {
+    margin: 5px 0 0;
+    color: rgb(255 255 255 / 76%);
+    font-size: 8px;
+    overflow-wrap: anywhere;
+}
+
+.treasury-summary-amount {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 5px;
+    text-align: right;
+}
+
+.treasury-summary-amount span {
+    color: rgb(255 255 255 / 80%);
+    font-size: 9px;
+}
+
+.treasury-summary-amount strong {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.transfer-form {
+    margin-top: 20px;
+    padding: 13px 16px 14px;
+    border-radius: 10px;
+    background-color: var(--color-accent-dark);
+    color: #fff;
+}
+
+.transfer-form h2 {
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.transfer-field {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+}
+
+.transfer-field > span,
+.transfer-field-label {
+    color: rgb(255 255 255 / 88%);
+    font-size: 9px;
+}
+
+.transfer-field select,
+.transfer-field input {
+    width: 100%;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 16px;
+    outline-offset: 2px;
+    background-color: #d9d9d9;
+    color: var(--color-input-text);
+    font: inherit;
+    font-size: 9px;
+}
+
+.transfer-field select {
+    cursor: pointer;
+}
+
+.transfer-field input::placeholder {
+    color: #666;
+}
+
+.transfer-feedback {
+    display: none;
+    margin: 10px 0 0;
+    font-size: 10px;
+    line-height: 1.45;
+}
+
+.transfer-feedback.is-info {
+    display: block;
+    color: #ffe5a3;
+}
+
+.transfer-form-actions {
+    display: flex;
+    margin-top: 12px;
+    justify-content: flex-end;
+}
+
+.transfer-submit-button {
+    min-height: 32px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 18px;
+    background-color: var(--color-success);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 9px;
+}
+
+.transfer-submit-button:hover {
+    filter: brightness(1.08);
+}
+
+.transfer-submit-button:focus-visible,
+.transfer-field select:focus-visible,
+.transfer-field input:focus-visible,
+.proof-choose-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+    .treasury-invoice-summary {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .treasury-summary-amount {
+        text-align: left;
+    }
+
+    .transfer-form {
+        margin-top: 14px;
+        padding: 14px;
+    }
+}
+
+/* Confirmation dialog and form buttons */
+.transfer-form-actions {
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.transfer-submit-button:disabled,
+.transfer-reject-button:disabled {
+    cursor: not-allowed;
+    opacity: .65;
+}
+
+.transfer-feedback.is-danger {
+    display: block;
+    color: #ffd3d9;
+}
+
+.payment-confirmation-backdrop[hidden] {
+    display: none;
+}
+
+.payment-confirmation-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    padding: 20px;
+    place-items: center;
+    background: rgb(20 0 5 / 64%);
+}
+
+.payment-confirmation-dialog {
+    width: min(100%, 420px);
+    padding: 28px 26px 24px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 16px;
+    background: #fff;
+    color: #292929;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 30%);
+    text-align: center;
+    animation: confirmation-pop-in 160ms ease-out;
+}
+
+.payment-confirmation-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    margin: 0 auto 13px;
+    place-items: center;
+    border: 2px solid var(--color-accent);
+    border-radius: 50%;
+    color: var(--color-accent);
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.payment-confirmation-dialog h2 {
+    margin: 0 0 10px;
+    color: #292929;
+    font-size: 18px;
+}
+
+.payment-confirmation-dialog p {
+    margin: 0;
+    color: #555;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.payment-confirmation-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.payment-confirmation-actions button {
+    min-width: 112px;
+    min-height: 38px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 20px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.payment-confirmation-cancel {
+    background: #ededed;
+    color: #444;
+}
+
+.payment-confirmation-accept {
+    background: var(--color-success);
+    color: #fff;
+}
+
+.payment-confirmation-actions button:focus-visible,
+.transfer-reject-button:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+}
+
+@keyframes confirmation-pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+    .transfer-form-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .transfer-form-actions button {
+        width: 100%;
+        min-height: 38px;
+    }
+
+    .payment-confirmation-dialog {
+        padding: 24px 18px 20px;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Live data (AP Verification + Treasury): document links, AP note box, empty list
+   --------------------------------------------------------------------------- */
+.invoice-list-empty {
+    margin: 24px 16px;
+    color: rgb(255 255 255 / 85%);
+    font-size: 12px;
+    text-align: center;
+}
+
+.invoice-doc-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0 14px;
+}
+
+.invoice-doc-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: var(--color-accent);
+    color: #fff;
+    font-size: 10px;
+    text-decoration: none;
+}
+
+.invoice-doc-link strong {
+    display: block;
+    font-size: 11px;
+}
+
+.invoice-doc-link span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.invoice-doc-link:hover,
+.invoice-doc-link:focus-visible {
+    box-shadow: inset 0 0 0 1px #fff;
+    outline: none;
+}
+
+.transfer-field textarea {
+    width: 100%;
+    min-height: 70px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background-color: #d9d9d9;
+    color: var(--color-input-text);
+    font: inherit;
+    font-size: 11px;
+    resize: vertical;
+}
+
+@media (max-width: 520px) {
+    .invoice-doc-links {
+        grid-template-columns: 1fr;
+    }
 }

@@ -1,0 +1,312 @@
+/* Login and vendor registration pages only. */
+
+.page-content:has(.login-page) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    padding: 0;
+    overflow: hidden;
+}
+
+/* Taller top bar on the login / registration pages only. */
+.top-bar--login {
+    height: calc(var(--top-bar-height) + var(--login-top-bar-extra) + var(--top-bar-border-height));
+    flex-basis: calc(var(--top-bar-height) + var(--login-top-bar-extra) + var(--top-bar-border-height));
+}
+
+/* Big title on the left, form panel on the right. Sizes follow the supervisor's
+   reference design and scale with the window width (vw = 1% of the window width):
+   panel 36% of the window wide with a ~4% gap on its right, title ~7% tall. */
+.login-page {
+    --login-card-width: 36.25vw;
+    --login-gap-right: 3.9vw;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--login-card-width);
+    align-items: center;
+    column-gap: 4vw;
+    min-width: 0;
+    padding-block: 50px;                              /* top and bottom */
+    padding-inline: 4.6vw var(--login-gap-right);     /* left and right */
+    overflow: hidden;
+    background-color: var(--color-background);
+}
+
+/* "Welcome to" with a straight red line running to the edge of the title's column. */
+.login-welcome {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin: 0 0 0.4em;
+    color: var(--color-accent);
+    font-size: clamp(18px, 2.2vw, 44px);
+    font-weight: 700;
+}
+
+.login-welcome::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 2px;
+    background-color: var(--color-accent);
+}
+
+.login-brand {
+    margin: 0;
+    color: var(--color-accent);
+    font-size: clamp(40px, 7.1vw, 150px);
+    font-weight: 700;
+    line-height: 0.95;
+}
+
+.login-card {
+    position: relative;
+    isolation: isolate;     /* keeps the artwork layer behind the fields */
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: calc(var(--login-card-width) * 610 / 725);   /* same shape as the reference */
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;       /* the zoomed artwork never spills outside the panel */
+
+    /*inner box*/
+    padding: clamp(24px, 2.4vw, 48px);
+    gap: 16px;
+    border-radius: clamp(16px, 1.8vw, 36px);
+    background-color: var(--color-accent);
+    color: var(--color-background);
+}
+
+/* Background artwork: 40% wider than the panel, its bottom edge on the panel's
+   bottom edge (any space above shows the plain red panel), faded to 20% strength
+   so the red background shows through more than the drawings. */
+.login-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url("../assets/artwork.png") center bottom / 140% auto no-repeat;
+    opacity: 0.2;
+}
+
+.login-card h1 {
+    margin: 0;
+}
+
+.login-card label {
+    font-weight: 700;
+}
+
+.login-field {
+    display: grid;
+    gap: 8px;
+}
+
+.login-fieldset {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid rgb(255 255 255 / 45%);
+    border-radius: 6px;
+}
+
+.login-fieldset legend {
+    padding: 0 6px;
+    font-weight: 700;
+}
+
+.login-card input,
+.login-card select,
+.login-card textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background-color: var(--color-background);
+    color: var(--color-input-text);
+    font: inherit;
+    resize: vertical;
+}
+
+.login-card button {
+    min-height: 42px;
+    padding: 8px 70px;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.login-card input {
+    background-color: var(--color-background);
+    color: var(--color-input-text);
+}
+
+.login-card select {
+    background-color: var(--color-background);
+    color: var(--color-input-text);
+}
+
+.login-card-fields {
+    display: grid;
+    align-content: start;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 16px;
+}
+
+.login-page:has(.login-card[data-auth-mode="register"]) {
+    align-items: flex-start;
+    overflow-y: auto;
+}
+
+.login-card[data-auth-mode="register"] {
+    height: auto;
+    max-height: none;
+    margin-block: auto;
+}
+
+.login-card-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.login-register-link {
+    color: var(--color-background);
+    font-size: 13px;
+    text-decoration: underline;
+}
+
+.login-step-count {
+    margin-inline: auto;
+    font-size: 12px;
+}
+
+.login-error {
+    margin: 0;
+    color: #ffd9df;
+    font-size: 13px;
+}
+
+.login-notice {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.login-file-kept {
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.login-card button {
+    background-color: var(--color-accent-dark);
+    color: var(--color-background);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+/* Login form only: remember-me box, full-width white Masuk button, sign-up line. */
+.login-remember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.login-card .login-remember input {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--color-accent-dark);
+    cursor: pointer;
+}
+
+.login-card[data-auth-mode="login"] .login-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+}
+
+.login-card .login-submit {
+    width: 100%;
+    min-height: 42px;      /* same size as the email / password boxes */
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: var(--color-accent);
+}
+
+.login-card .login-submit:hover {
+    background-color: #f1f1f1;
+}
+
+.login-signup {
+    margin: 0;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Registration step buttons: back / "already have an account" on the left, step
+   count in the middle, next / create on the right. The two sides share the row
+   equally, so the buttons shrink with the panel instead of running off its edge. */
+.login-card[data-auth-mode="register"] .login-card-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.login-card[data-auth-mode="register"] .login-card-actions > :first-child {
+    justify-self: start;
+}
+
+.login-card[data-auth-mode="register"] .login-card-actions button {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+}
+
+/* Narrow screens: title above, form panel full width. The title keeps the same
+   size formula as on wide screens (no jump in size when the layout stacks). */
+@media (max-width: 900px) {
+    .login-page {
+        grid-template-columns: 1fr;
+        align-content: start;
+        gap: 24px;
+        padding-block: 32px;
+    }
+
+    .login-page {
+        --login-card-width: 100%;
+        padding-inline: 20px;
+    }
+
+    .login-card {
+        min-height: 0;
+    }
+}
+
+/* Phones: step count on its own row, the two buttons side by side under it. */
+@media (max-width: 480px) {
+    .login-card[data-auth-mode="register"] .login-card-actions {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .login-card[data-auth-mode="register"] .login-step-count {
+        grid-row: 1;
+        grid-column: 1 / -1;
+        text-align: center;
+    }
+}

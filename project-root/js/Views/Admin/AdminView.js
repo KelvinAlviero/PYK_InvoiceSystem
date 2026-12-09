@@ -1,5 +1,6 @@
 import { apiRequest, getCurrentUser } from '../../authService.js';
 import { getLocale, t } from '../../i18n.js';
+import { rupiah } from '../components/invoiceShared.js';
 
 // Admin dashboard: monitor the invoice pipeline, approve vendor registrations,
 // manage logins, and read the notification log. AP and Treasury decisions on
@@ -42,10 +43,6 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-function rupiah(value) {
-    return `Rp ${Number(value ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
-}
-
 function dateTime(value) {
     return value
         ? new Date(value).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
@@ -58,6 +55,16 @@ function statusPill(status, label = status) {
 
 function field(label, value) {
     return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || '-')}</dd></div>`;
+}
+
+// Details the shortened registration no longer asks for: shown only when present
+// (vendors who registered before the change still have them).
+function optionalField(label, value) {
+    return value ? field(label, value) : '';
+}
+
+function withContact(name, contact) {
+    return name ? (contact ? `${name} (${contact})` : name) : '';
 }
 
 function emptyState(text) {
@@ -400,7 +407,7 @@ async function renderVendorDetail(target, isCurrent) {
     target.innerHTML = `
         <div class="admin-detail-heading">
             <div>
-                <p class="admin-eyebrow">${escapeHtml(vendor.vendor_code)} · ${escapeHtml(vendor.entity)}</p>
+                <p class="admin-eyebrow">${escapeHtml([vendor.vendor_code, vendor.entity].filter(Boolean).join(' · '))}</p>
                 <h3>${escapeHtml(vendor.vendor_name)}</h3>
                 ${statusPill(vendor.status === 'approved' ? 'approved-vendor' : vendor.status, statusLabels[vendor.status])}
             </div>
@@ -408,14 +415,14 @@ async function renderVendorDetail(target, isCurrent) {
 
         <dl class="admin-fields">
             ${vendor.short_code ? field(t('admin.vendorCode'), vendor.short_code) : ''}
-            ${field(t('admin.businessType'), businessTypeLabel(vendor.business_type))}
-            ${field(t('admin.npwp'), vendor.company_npwp)}
-            ${field(t('admin.address'), `${vendor.street} ${vendor.block}, ${vendor.village}, ${vendor.city}, ${vendor.province}`)}
-            ${field(t('admin.phone'), vendor.phone)}
-            ${field(t('admin.companyEmail'), vendor.company_email)}
             ${field(t('admin.login'), vendor.users.map((user) => user.email).join(', '))}
-            ${field(t('admin.owner'), `${vendor.owner_name} (${vendor.owner_contact})`)}
-            ${field(t('admin.sales'), `${vendor.sales_person} (${vendor.sales_contact})`)}
+            ${field(t('admin.sales'), withContact(vendor.sales_person, vendor.sales_contact))}
+            ${optionalField(t('admin.businessType'), businessTypeLabel(vendor.business_type))}
+            ${optionalField(t('admin.npwp'), vendor.company_npwp)}
+            ${optionalField(t('admin.address'), [[vendor.street, vendor.block].filter(Boolean).join(' '), vendor.village, vendor.city, vendor.province].filter(Boolean).join(', '))}
+            ${optionalField(t('admin.phone'), vendor.phone)}
+            ${vendor.company_email !== vendor.users[0]?.email ? optionalField(t('admin.companyEmail'), vendor.company_email) : ''}
+            ${optionalField(t('admin.owner'), withContact(vendor.owner_name, vendor.owner_contact))}
             ${field(t('admin.applied'), dateTime(vendor.submitted_at))}
             ${vendor.reviewed_at ? field(t('admin.reviewed'), t('admin.reviewedBy', { date: dateTime(vendor.reviewed_at), email: vendor.reviewed_by_email ?? '-' })) : ''}
             ${vendor.review_note ? field(t('admin.reviewNote'), vendor.review_note) : ''}
@@ -429,6 +436,7 @@ async function renderVendorDetail(target, isCurrent) {
             )).join('')}
         </dl>
 
+        ${vendor.documents.length ? `
         <h4 class="admin-section-title">${t('admin.documents')}</h4>
         <div class="admin-docs">
             ${vendor.documents.map((doc) => `
@@ -438,6 +446,7 @@ async function renderVendorDetail(target, isCurrent) {
                 </a>
             `).join('')}
         </div>
+        ` : ''}
 
         ${vendor.status === 'pending' ? `
             <h4 class="admin-section-title">${t('admin.decision')}</h4>

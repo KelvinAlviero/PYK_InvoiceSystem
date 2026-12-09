@@ -2,7 +2,8 @@ import express from 'express';
 import { query, withTransaction } from '../db.js';
 import { HttpError, requireLogin, requireRole } from '../lib/auth.js';
 import { filePath, removeFolder, saveFile } from '../lib/storage.js';
-import { pdfFile, pdfUpload } from '../lib/uploads.js';
+import { FILE_KINDS, checkedFile, fileUpload } from '../lib/uploads.js';
+import { BRANCHES } from '../lib/branches.js';
 
 // Invoice flow:  vendor submits -> AP Verification approves / rejects (with a note)
 //                -> vendor fixes + resubmits a rejected one -> Treasury pays approved ones.
@@ -29,8 +30,10 @@ const SUBMIT_DOCUMENTS = {
 };
 const REQUIRED_DOCUMENTS = ['purchaseOrder', 'goodsReceipt', 'supplierInvoice', 'deliveryNote', 'taxInvoice'];
 
-const parseSubmitUpload = pdfUpload(Object.keys(SUBMIT_DOCUMENTS));
-const parsePaymentUpload = pdfUpload(['paymentProof']);
+// Vendors may send PDF, PNG or JPEG (images are cleaned, see lib/uploads.js); Treasury's proof stays PDF.
+const VENDOR_FILE_KINDS = ['pdf', 'png', 'jpeg'];
+const parseSubmitUpload = fileUpload(Object.keys(SUBMIT_DOCUMENTS));
+const parsePaymentUpload = fileUpload(['paymentProof']);
 
 function idParam(value) {
     if (!/^\d+$/.test(value)) {
@@ -50,14 +53,26 @@ function text(body, field, { required = true, max = 200 } = {}) {
     return value || null;
 }
 
-// Rupiah amount: "48500000", "48.500.000" or "48500000.50".
+// Rupiah amount: "48500000", "48,500,000", "48.500.000" or "48500000.50".
 function amount(body) {
     let value = String(body?.amount ?? '').trim();
-    if (/^\d{1,3}(\.\d{3})+$/.test(value)) {
-        value = value.replaceAll('.', ''); // Indonesian thousands separators: 48.500.000
+    if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(value)) {
+        value = value.replaceAll(',', ''); // thousands separators as typed in the form: 48,500,000
+    } else if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(value) || /^\d+,\d{1,2}$/.test(value)) {
+        value = value.replaceAll('.', '').replace(',', '.'); // Indonesian style: 48.500.000,50
     }
     if (!/^\d{1,13}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
         throw new HttpError(400, 'validation.invalidAmount');
+    }
+    return value;
+}
+
+// A branch from the list; allowAlso lets a resubmitted older invoice keep its
+// original branch name even if it is not in the list.
+function branch(body, allowAlso = null) {
+    const value = text(body, 'branchName');
+    if (!BRANCHES.includes(value) && value !== allowAlso) {
+        throw new HttpError(400, 'validation.invalidBranch', { options: BRANCHES.join(', ') });
     }
     return value;
 }
@@ -67,8 +82,19 @@ function invoiceSuffix(shortCode, number) {
     return `${shortCode}${String(number).padStart(3, '0')}`;
 }
 
+// Numbers the system gives a new invoice (see migrations/005_auto_po_invoice_numbers.sql).
+function poNumber(year, number) {
+    return `PO-${year}-${String(number).padStart(3, '0')}`;
+}
+
+function supplierInvoiceNumber(number) {
+    return `INV-${String(number).padStart(5, '0')}`;
+}
+
+const JAKARTA_YEAR = "extract(year FROM now() AT TIME ZONE 'Asia/Jakarta')::int";
+
 function formatRupiah(value) {
-    return `Rp ${Number(value).toLocaleString('id-ID')}`;
+    return `Rp ${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
 }
 
 // The SQL condition limiting which invoices the current user may see.
@@ -112,7 +138,9 @@ async function notify(client, invoice, kind, subject, body) {
     );
 }
 
-async function saveInvoiceDocument(client, invoiceId, documentType, file, storageKey) {
+// storageKey is given without an extension; the file's real kind decides it (.pdf/.png/.jpg).
+async function saveInvoiceDocument(client, invoiceId, documentType, file, storageKeyBase) {
+    const storageKey = `${storageKeyBase}.${FILE_KINDS[file.kind].extension}`;
     await saveFile(storageKey, file.buffer);
     await client.query(
         `INSERT INTO invoice_documents (invoice_id, document_type, original_name, storage_key, size_bytes)
@@ -160,6 +188,23 @@ invoicesRouter.get('/', async (req, res) => {
 });
 
 // GET /api/invoices/stats  (admin): counts and totals per status
+// GET /api/invoices/branches  the branch dropdown's options
+invoicesRouter.get('/branches', (_req, res) => {
+    res.json(BRANCHES);
+});
+
+// GET /api/invoices/next-numbers  (vendor) the PO and invoice numbers the next submission
+// will most likely get, to show in the form. The real ones are given when it is saved.
+invoicesRouter.get('/next-numbers', requireRole('vendor'), async (req, res) => {
+    const { rows: [next] } = await query(
+        `SELECT ${JAKARTA_YEAR} AS year,
+                COALESCE((SELECT last_number FROM po_counters WHERE year = ${JAKARTA_YEAR}), 0) + 1 AS po,
+                (SELECT invoice_seq FROM companies WHERE id = $1) + 1 AS inv`,
+        [req.user.company_id]
+    );
+    res.json({ poNumber: poNumber(next.year, next.po), invoiceNumber: supplierInvoiceNumber(next.inv) });
+});
+
 invoicesRouter.get('/stats', requireRole('admin'), async (_req, res) => {
     const { rows } = await query(
         `SELECT status, count(*)::int AS count, coalesce(sum(amount), 0)::text AS total
@@ -225,7 +270,7 @@ invoicesRouter.get('/:id', async (req, res) => {
     });
 });
 
-// GET /api/invoices/:id/documents/:type  streams the PDF
+// GET /api/invoices/:id/documents/:type  streams the file (PDF or image)
 invoicesRouter.get('/:id/documents/:type', async (req, res) => {
     const invoice = await loadVisibleInvoice(req.user, req.params.id);
     const { rows: [doc] } = await query(
@@ -235,7 +280,8 @@ invoicesRouter.get('/:id/documents/:type', async (req, res) => {
     if (!doc) {
         throw new HttpError(404, 'documents.notFound');
     }
-    res.set('Content-Type', 'application/pdf');
+    const kind = Object.values(FILE_KINDS).find((k) => doc.storage_key.endsWith(`.${k.extension}`)) ?? FILE_KINDS.pdf;
+    res.set('Content-Type', kind.contentType);
     res.set('Content-Disposition', `inline; filename="${doc.original_name.replace(/[^\w.\- ]/g, '_')}"`);
     res.set('X-Content-Type-Options', 'nosniff');
     res.sendFile(filePath(doc.storage_key));
@@ -245,22 +291,20 @@ invoicesRouter.get('/:id/documents/:type', async (req, res) => {
 // Vendor: submit and resubmit (multipart/form-data)
 // ---------------------------------------------------------------------------
 
-// POST /api/invoices  fields: branchName, poNumber, invoiceNumber, amount, vendorNote?
+// POST /api/invoices  fields: branchName, amount, vendorNote?  (PO and invoice numbers are generated)
 //                     files:  purchaseOrder, goodsReceipt, supplierInvoice, deliveryNote, taxInvoice, notesDocument?
 invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
     const fields = {
-        branchName: text(body, 'branchName'),
-        poNumber: text(body, 'poNumber'),
-        invoiceNumber: text(body, 'invoiceNumber'),
+        branchName: branch(body),
         amount: amount(body),
         vendorNote: text(body, 'vendorNote', { required: false, max: 1000 })
     };
 
     const documents = [];
     for (const [field, documentType] of Object.entries(SUBMIT_DOCUMENTS)) {
-        const file = pdfFile(req.files, field);
+        const file = checkedFile(req.files, field, VENDOR_FILE_KINDS);
         if (!file && REQUIRED_DOCUMENTS.includes(field)) {
             throw new HttpError(400, 'validation.missingDocument', { field });
         }
@@ -279,19 +323,25 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
                   WHERE id = $1 RETURNING short_code, invoice_seq`,
                 [req.user.company_id]
             );
+            // Next PO number for this year. The row lock makes simultaneous submissions take turns.
+            const { rows: [po] } = await client.query(
+                `INSERT INTO po_counters (year, last_number) VALUES (${JAKARTA_YEAR}, 1)
+                 ON CONFLICT (year) DO UPDATE SET last_number = po_counters.last_number + 1
+                 RETURNING year, last_number`
+            );
             const { rows: [invoice] } = await client.query(
                 `INSERT INTO invoices (company_id, submitted_by, branch_name, po_number, invoice_number, amount, vendor_note,
                                       invoice_code)
                  VALUES ($1, $2, $3, $4, $5, $6, $7,
                          to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') || '-' || $8)
                  RETURNING id::text, invoice_code, status`,
-                [req.user.company_id, req.user.id, fields.branchName, fields.poNumber,
-                    fields.invoiceNumber, fields.amount, fields.vendorNote,
+                [req.user.company_id, req.user.id, fields.branchName, poNumber(po.year, po.last_number),
+                    supplierInvoiceNumber(vendor.invoice_seq), fields.amount, fields.vendorNote,
                     invoiceSuffix(vendor.short_code, vendor.invoice_seq)]
             );
             folder = `invoices/${invoice.id}`;
             for (const { documentType, file } of documents) {
-                await saveInvoiceDocument(client, invoice.id, documentType, file, `${folder}/r1-${documentType}.pdf`);
+                await saveInvoiceDocument(client, invoice.id, documentType, file, `${folder}/r1-${documentType}`);
             }
             await addEvent(client, invoice.id, req.user.id, 'submitted', fields.vendorNote);
             return invoice;
@@ -316,16 +366,17 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
     }
 
     const updates = {
-        branch_name: body.branchName !== undefined ? text(body, 'branchName') : current.branch_name,
-        po_number: body.poNumber !== undefined ? text(body, 'poNumber') : current.po_number,
-        invoice_number: body.invoiceNumber !== undefined ? text(body, 'invoiceNumber') : current.invoice_number,
+        branch_name: body.branchName !== undefined ? branch(body, current.branch_name) : current.branch_name,
+        // PO and invoice numbers never change on a revision.
+        po_number: current.po_number,
+        invoice_number: current.invoice_number,
         amount: body.amount !== undefined ? amount(body) : current.amount,
         vendor_note: body.vendorNote !== undefined
             ? text(body, 'vendorNote', { required: false, max: 1000 })
             : current.vendor_note
     };
     const replacements = Object.entries(SUBMIT_DOCUMENTS)
-        .map(([field, documentType]) => ({ documentType, file: pdfFile(req.files, field) }))
+        .map(([field, documentType]) => ({ documentType, file: checkedFile(req.files, field, VENDOR_FILE_KINDS) }))
         .filter(({ file }) => file);
 
     const revision = current.revision + 1;
@@ -346,7 +397,7 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
         // New file names per revision, so earlier versions stay on disk for the record.
         for (const { documentType, file } of replacements) {
             await saveInvoiceDocument(client, current.id, documentType, file,
-                `invoices/${current.id}/r${revision}-${documentType}.pdf`);
+                `invoices/${current.id}/r${revision}-${documentType}`);
         }
         await addEvent(client, current.id, req.user.id, 'resubmitted', updates.vendor_note);
         return invoice;
@@ -415,7 +466,7 @@ invoicesRouter.post('/:id/pay', requireRole('treasury'), async (req, res) => {
     const paymentMethod = String(body.paymentMethod ?? '');
     const paymentReference = text(body, 'paymentReference', { max: 100 });
     const paidToAccount = Number(body.paidToAccount);
-    const proof = pdfFile(req.files, 'paymentProof');
+    const proof = checkedFile(req.files, 'paymentProof', ['pdf']);
 
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
         throw new HttpError(400, 'invoices.invalidPaymentMethod', { options: PAYMENT_METHODS.join(', ') });
@@ -442,7 +493,7 @@ invoicesRouter.post('/:id/pay', requireRole('treasury'), async (req, res) => {
             [invoice.company_id, paidToAccount]
         );
         if (proof) {
-            await saveInvoiceDocument(client, invoice.id, 'payment_proof', proof, `invoices/${invoice.id}/payment_proof.pdf`);
+            await saveInvoiceDocument(client, invoice.id, 'payment_proof', proof, `invoices/${invoice.id}/payment_proof`);
         }
         await addEvent(client, invoice.id, req.user.id, 'paid', `${paymentMethod} - ref ${paymentReference}`);
         await notify(client, invoice, 'invoice_paid',

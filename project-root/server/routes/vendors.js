@@ -46,9 +46,9 @@ vendorsRouter.get('/:id', async (req, res) => {
                 r.email AS reviewed_by_email,
                 CASE WHEN c.status = 'pending' THEN suggest_vendor_code(c.vendor_name) END AS suggested_code
            FROM companies c
-           JOIN provinces p ON p.id = c.province_id
-           JOIN cities ci ON ci.id = c.city_id
-           JOIN villages v ON v.id = c.village_id
+      LEFT JOIN provinces p ON p.id = c.province_id
+      LEFT JOIN cities ci ON ci.id = c.city_id
+      LEFT JOIN villages v ON v.id = c.village_id
            LEFT JOIN users r ON r.id = c.reviewed_by
           WHERE c.id = $1`,
         [id]

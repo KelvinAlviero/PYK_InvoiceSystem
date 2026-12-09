@@ -1,12 +1,16 @@
 import { apiRequest } from '../../authService.js';
 import { t } from '../../i18n.js';
-import { dateTime, escapeHtml, renderDocumentLinks, renderInvoiceCard, rupiah } from '../components/invoiceShared.js';
+import {
+    attachListControls, dateTime, escapeHtml, filterAndSortInvoices, renderDocumentLinks, renderInvoiceCard,
+    renderListControls, rupiah
+} from '../components/invoiceShared.js';
 
 // AP Verification: the queue of submitted invoices (oldest first). AP checks the
 // documents, then marks the invoice SESUAI (goes to Treasury) or TIDAK SESUAI
 // (goes back to the vendor with a note).
 
-let queue = [];
+let queue = [];      // every submitted invoice from the API
+let visible = [];    // the ones shown, after search + sort
 
 //Invoice detail + decision form
 function renderInvoiceDetails(invoice) {
@@ -77,6 +81,7 @@ export function VerificationView() {
                     <h1 id="verification-invoices-title">${t('ap.title')}</h1>
                     <span class="invoice-count">${t('common.invoiceCount', { count: '...' })}</span>
                 </header>
+                ${renderListControls()}
 
                 <div class="invoice-list" aria-label="${t('ap.listLabel')}">
                     <p class="invoice-list-empty">${t('common.loading')}</p>
@@ -169,23 +174,34 @@ export function VerificationView() {
         detailBody.innerHTML = `<p class="empty-detail-message">${escapeHtml(message || t('ap.choose'))}</p>`;
 
         try {
-            queue = (await apiRequest('/invoices?status=submitted'))
-                .sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at)); // oldest first
+            queue = await apiRequest('/invoices?status=submitted');
         } catch (error) {
             list.innerHTML = `<p class="invoice-list-empty">${escapeHtml(t('common.loadFailed', { error: error.message }))}</p>`;
             return;
         }
+        renderQueue();
+    }
 
-        count.textContent = t('common.invoiceCount', { count: queue.length });
-        list.innerHTML = queue.length
-            ? queue.map((invoice, index) => renderInvoiceCard(
+    let getControls = () => ({});
+
+    // Draw the list from `queue` using the current search text and sort order.
+    function renderQueue() {
+        const list = document.querySelector('.invoice-list');
+        const count = document.querySelector('.invoice-count');
+        const detailBody = document.querySelector('.invoice-detail-body');
+        if (!list || !count || !detailBody) return;
+
+        visible = filterAndSortInvoices(queue, { ...getControls(), dateField: 'submitted_at' });
+        count.textContent = t('common.invoiceCount', { count: visible.length });
+        list.innerHTML = visible.length
+            ? visible.map((invoice, index) => renderInvoiceCard(
                 invoice, index, invoice.revision > 1 ? t('common.revision', { n: invoice.revision }) : t('ap.new')
             )).join('')
-            : `<p class="invoice-list-empty">${t('ap.empty')}</p>`;
+            : `<p class="invoice-list-empty">${queue.length ? t('list.noMatch') : t('ap.empty')}</p>`;
 
         list.querySelectorAll('.invoice-card').forEach((invoiceCard) => {
             invoiceCard.addEventListener('click', async () => {
-                const selected = queue[Number(invoiceCard.dataset.invoiceIndex)];
+                const selected = visible[Number(invoiceCard.dataset.invoiceIndex)];
                 if (!selected) return;
 
                 list.querySelectorAll('.invoice-card').forEach((card) => {
@@ -208,6 +224,8 @@ export function VerificationView() {
     }
 
     function attachListeners() {
+        const panel = document.querySelector('.invoice-list-panel');
+        if (panel) getControls = attachListControls(panel, renderQueue);
         loadQueue();
     }
 
