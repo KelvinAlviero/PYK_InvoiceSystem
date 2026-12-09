@@ -244,12 +244,50 @@
     gap: 14px;
 }
 
-.invoice-form label {
+.invoice-form label,
+.auto-number-field {
     display: grid;
     gap: 6px;
     color: var(--color-accent-dark);
     font-size: 13px;
     font-weight: 700;
+}
+
+/* PO / INV numbers: a small fixed label in front of a locked, system-made number.
+   They can't be clicked or focused; hovering just shows the "not allowed" cursor. */
+.auto-number {
+    display: flex;
+    align-items: stretch;
+    cursor: not-allowed;
+}
+
+.invoice-form .auto-number input {
+    pointer-events: none;
+}
+
+.auto-number-prefix {
+    display: grid;
+    flex: 0 0 auto;
+    min-width: 46px;
+    padding: 0 10px;
+    place-items: center;
+    border-radius: 5px 0 0 5px;
+    background-color: var(--color-accent-dark);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.invoice-form .auto-number input {
+    border-radius: 0 5px 5px 0;
+    background-color: #f1eeee;
+}
+
+.auto-number-help {
+    margin: -4px 0 0;
+    font-size: 11px;
+    opacity: 0.85;
 }
 
 .invoice-form input,

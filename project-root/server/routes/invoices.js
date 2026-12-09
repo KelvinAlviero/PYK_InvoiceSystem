@@ -58,8 +58,8 @@ function amount(body) {
     let value = String(body?.amount ?? '').trim();
     if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(value)) {
         value = value.replaceAll(',', ''); // thousands separators as typed in the form: 48,500,000
-    } else if (/^\d{1,3}(\.\d{3})+$/.test(value)) {
-        value = value.replaceAll('.', ''); // Indonesian thousands separators: 48.500.000
+    } else if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(value) || /^\d+,\d{1,2}$/.test(value)) {
+        value = value.replaceAll('.', '').replace(',', '.'); // Indonesian style: 48.500.000,50
     }
     if (!/^\d{1,13}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
         throw new HttpError(400, 'validation.invalidAmount');
@@ -82,8 +82,19 @@ function invoiceSuffix(shortCode, number) {
     return `${shortCode}${String(number).padStart(3, '0')}`;
 }
 
+// Numbers the system gives a new invoice (see migrations/005_auto_po_invoice_numbers.sql).
+function poNumber(year, number) {
+    return `PO-${year}-${String(number).padStart(3, '0')}`;
+}
+
+function supplierInvoiceNumber(number) {
+    return `INV-${String(number).padStart(5, '0')}`;
+}
+
+const JAKARTA_YEAR = "extract(year FROM now() AT TIME ZONE 'Asia/Jakarta')::int";
+
 function formatRupiah(value) {
-    return `Rp ${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    return `Rp ${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
 }
 
 // The SQL condition limiting which invoices the current user may see.
@@ -182,6 +193,18 @@ invoicesRouter.get('/branches', (_req, res) => {
     res.json(BRANCHES);
 });
 
+// GET /api/invoices/next-numbers  (vendor) the PO and invoice numbers the next submission
+// will most likely get, to show in the form. The real ones are given when it is saved.
+invoicesRouter.get('/next-numbers', requireRole('vendor'), async (req, res) => {
+    const { rows: [next] } = await query(
+        `SELECT ${JAKARTA_YEAR} AS year,
+                COALESCE((SELECT last_number FROM po_counters WHERE year = ${JAKARTA_YEAR}), 0) + 1 AS po,
+                (SELECT invoice_seq FROM companies WHERE id = $1) + 1 AS inv`,
+        [req.user.company_id]
+    );
+    res.json({ poNumber: poNumber(next.year, next.po), invoiceNumber: supplierInvoiceNumber(next.inv) });
+});
+
 invoicesRouter.get('/stats', requireRole('admin'), async (_req, res) => {
     const { rows } = await query(
         `SELECT status, count(*)::int AS count, coalesce(sum(amount), 0)::text AS total
@@ -268,15 +291,13 @@ invoicesRouter.get('/:id/documents/:type', async (req, res) => {
 // Vendor: submit and resubmit (multipart/form-data)
 // ---------------------------------------------------------------------------
 
-// POST /api/invoices  fields: branchName, poNumber, invoiceNumber, amount, vendorNote?
+// POST /api/invoices  fields: branchName, amount, vendorNote?  (PO and invoice numbers are generated)
 //                     files:  purchaseOrder, goodsReceipt, supplierInvoice, deliveryNote, taxInvoice, notesDocument?
 invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
     const fields = {
         branchName: branch(body),
-        poNumber: text(body, 'poNumber'),
-        invoiceNumber: text(body, 'invoiceNumber'),
         amount: amount(body),
         vendorNote: text(body, 'vendorNote', { required: false, max: 1000 })
     };
@@ -302,14 +323,20 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
                   WHERE id = $1 RETURNING short_code, invoice_seq`,
                 [req.user.company_id]
             );
+            // Next PO number for this year. The row lock makes simultaneous submissions take turns.
+            const { rows: [po] } = await client.query(
+                `INSERT INTO po_counters (year, last_number) VALUES (${JAKARTA_YEAR}, 1)
+                 ON CONFLICT (year) DO UPDATE SET last_number = po_counters.last_number + 1
+                 RETURNING year, last_number`
+            );
             const { rows: [invoice] } = await client.query(
                 `INSERT INTO invoices (company_id, submitted_by, branch_name, po_number, invoice_number, amount, vendor_note,
                                       invoice_code)
                  VALUES ($1, $2, $3, $4, $5, $6, $7,
                          to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') || '-' || $8)
                  RETURNING id::text, invoice_code, status`,
-                [req.user.company_id, req.user.id, fields.branchName, fields.poNumber,
-                    fields.invoiceNumber, fields.amount, fields.vendorNote,
+                [req.user.company_id, req.user.id, fields.branchName, poNumber(po.year, po.last_number),
+                    supplierInvoiceNumber(vendor.invoice_seq), fields.amount, fields.vendorNote,
                     invoiceSuffix(vendor.short_code, vendor.invoice_seq)]
             );
             folder = `invoices/${invoice.id}`;
@@ -340,8 +367,9 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
 
     const updates = {
         branch_name: body.branchName !== undefined ? branch(body, current.branch_name) : current.branch_name,
-        po_number: body.poNumber !== undefined ? text(body, 'poNumber') : current.po_number,
-        invoice_number: body.invoiceNumber !== undefined ? text(body, 'invoiceNumber') : current.invoice_number,
+        // PO and invoice numbers never change on a revision.
+        po_number: current.po_number,
+        invoice_number: current.invoice_number,
         amount: body.amount !== undefined ? amount(body) : current.amount,
         vendor_note: body.vendorNote !== undefined
             ? text(body, 'vendorNote', { required: false, max: 1000 })

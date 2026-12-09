@@ -11,9 +11,10 @@ export function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-// Every amount on screen: commas between thousands, e.g. "Rp 48,500,000".
+// Every amount on screen, Indonesian style: dots between thousands, comma for cents,
+// e.g. "Rp 48.500.000" or "Rp 1.234.567,89".
 export function rupiah(value) {
-    return `Rp ${Number(value ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+    return `Rp ${Number(value ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
 }
 
 export function dateTime(value) {

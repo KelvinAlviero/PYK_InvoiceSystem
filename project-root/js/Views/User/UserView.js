@@ -10,14 +10,12 @@ function statusLabel(status) {
     return t(`status.${status}`);
 }
 
-// form field name -> API field name / document type
 // File types vendors may upload (the server checks the real contents too).
 const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
+// form field name -> API field name. PO and invoice numbers are not sent: the server creates them.
 const TEXT_FIELDS = {
     'branch-name': 'branchName',
     'price': 'amount',
-    'po-number': 'poNumber',
-    'invoice-number': 'invoiceNumber',
     'vendor-note': 'vendorNote'
 };
 const FILE_FIELDS = [
@@ -40,11 +38,22 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-// 1000 -> "1,000", 48500000.5 -> "48,500,000.5" (commas between thousands).
+// Amount box, Indonesian style: dots between thousands and a comma for cents.
+// 1000 -> "1.000", 48500000,5 -> "48.500.000,5".
 function formatAmount(value) {
-    const [whole, decimals] = String(value ?? '').replace(/[^\d.]/g, '').split('.');
-    const grouped = (whole.replace(/^0+(?=\d)/, '') || '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return decimals === undefined ? grouped : `${grouped || '0'}.${decimals.slice(0, 2)}`;
+    const [whole, decimals] = String(value ?? '').replace(/[^\d,]/g, '').split(',');
+    const grouped = (whole.replace(/^0+(?=\d)/, '') || '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return decimals === undefined ? grouped : `${grouped || '0'},${decimals.slice(0, 2)}`;
+}
+
+// "48.500.000,5" -> "48500000.5" (what the API expects).
+function amountForApi(text) {
+    return text.replaceAll('.', '').replace(',', '.');
+}
+
+// A number from the API ("48500000.50") -> what the amount box shows ("48.500.000,5").
+function amountForForm(value) {
+    return formatAmount(String(Number(value)).replace('.', ','));
 }
 
 function renderRows() {
@@ -55,7 +64,7 @@ function renderRows() {
         <tr>
             <td>${escapeHtml(invoice.invoice_code)}</td>
             <td>${escapeHtml(invoice.branch_name)}</td>
-            <td>${escapeHtml(invoice.po_number)}<br><small>${escapeHtml(invoice.invoice_number)}</small></td>
+            <td>${escapeHtml(invoice.po_number)}</td>
             <td>${rupiah(invoice.amount)}</td>
             <td><span class="table-status" data-status="${escapeHtml(invoice.status)}">${escapeHtml(statusLabel(invoice.status))}</span></td>
             <td>${escapeHtml(invoice.status === 'rejected' ? invoice.ap_note : (invoice.revision > 1 ? t('common.revision', { n: invoice.revision }) : '-'))}</td>
@@ -116,16 +125,25 @@ export function UserView() {
                         <label>
                             ${t('vendor.price')}
                             <input type="text" name="price" inputmode="decimal" autocomplete="off"
-                                pattern="[0-9]{1,3}(,[0-9]{3})*(\\.[0-9]{1,2})?" placeholder="1,000,000" required>
+                                pattern="[0-9]{1,3}(\\.[0-9]{3})*(,[0-9]{1,2})?" placeholder="1.000.000" required>
                         </label>
-                        <label>
-                            ${t('vendor.po')}
-                            <input type="text" name="po-number" maxlength="200" required>
-                        </label>
-                        <label>
-                            ${t('vendor.invoiceNumber')}
-                            <input type="text" name="invoice-number" maxlength="200" required>
-                        </label>
+                        <div class="auto-number-field">
+                            <span id="po-number-label">${t('vendor.po')}</span>
+                            <span class="auto-number">
+                                <span class="auto-number-prefix" aria-hidden="true">PO</span>
+                                <input type="text" name="po-number" readonly tabindex="-1"
+                                    aria-labelledby="po-number-label" aria-describedby="auto-number-help">
+                            </span>
+                        </div>
+                        <div class="auto-number-field">
+                            <span id="invoice-number-label">${t('vendor.invoiceNumber')}</span>
+                            <span class="auto-number">
+                                <span class="auto-number-prefix" aria-hidden="true">INV</span>
+                                <input type="text" name="invoice-number" readonly tabindex="-1"
+                                    aria-labelledby="invoice-number-label" aria-describedby="auto-number-help">
+                            </span>
+                        </div>
+                        <p class="auto-number-help" id="auto-number-help">${t('vendor.autoNumberHelp')}</p>
                         <label>
                             ${t('vendor.note')}
                             <input type="text" name="vendor-note" maxlength="1000">
@@ -262,23 +280,33 @@ export function attachInvoiceModalListeners() {
         setBranchOptions(branchSelect.value);
     }).catch(() => {});
 
-    // Total: add commas while typing (1000 -> 1,000) and keep the cursor in place.
+    // Total: add dots while typing (1000 -> 1.000) and keep the cursor in place.
     const priceInput = invoiceForm.elements.price;
     priceInput.addEventListener('input', () => {
         const caret = priceInput.selectionStart ?? priceInput.value.length;
-        const digitsBeforeCaret = priceInput.value.slice(0, caret).replace(/[^\d.]/g, '').length;
+        const digitsBeforeCaret = priceInput.value.slice(0, caret).replace(/[^\d,]/g, '').length;
         priceInput.value = formatAmount(priceInput.value);
         let position = 0;
         for (let seen = 0; position < priceInput.value.length && seen < digitsBeforeCaret; position += 1) {
-            if (/[\d.]/.test(priceInput.value[position])) {
+            if (/[\d,]/.test(priceInput.value[position])) {
                 seen += 1;
             }
         }
         priceInput.setSelectionRange(position, position);
     });
 
+    // PO-2026-045 -> "2026-045" next to the "PO" label; INV-00123 -> "00123".
+    function showNumbers(po, inv) {
+        invoiceForm.elements['po-number'].value = String(po ?? '').replace(/^PO-/, '');
+        invoiceForm.elements['invoice-number'].value = String(inv ?? '').replace(/^INV-/, '');
+    }
+
     invoiceButton.addEventListener('click', () => {
         invoiceForm.reset();
+        showNumbers('…', '…');
+        apiRequest('/invoices/next-numbers')
+            .then((next) => showNumbers(next.poNumber, next.invoiceNumber))
+            .catch(() => showNumbers('', ''));
         setBranchOptions();
         reviewNote.hidden = true;
         showExistingFiles(null);
@@ -306,9 +334,8 @@ export function attachInvoiceModalListeners() {
         invoiceForm.reset();
         activeInvoice = detail;
         setBranchOptions(detail.branch_name);
-        invoiceForm.elements.price.value = formatAmount(String(Number(detail.amount)));
-        invoiceForm.elements['po-number'].value = detail.po_number;
-        invoiceForm.elements['invoice-number'].value = detail.invoice_number;
+        invoiceForm.elements.price.value = amountForForm(detail.amount);
+        showNumbers(detail.po_number, detail.invoice_number);
         invoiceForm.elements['vendor-note'].value = detail.vendor_note ?? '';
         showExistingFiles(detail);
 
@@ -338,7 +365,7 @@ export function attachInvoiceModalListeners() {
         const body = new FormData();
         for (const [formName, apiName] of Object.entries(TEXT_FIELDS)) {
             const value = invoiceForm.elements[formName].value.trim();
-            body.append(apiName, formName === 'price' ? value.replaceAll(',', '') : value);
+            body.append(apiName, formName === 'price' ? amountForApi(value) : value);
         }
         for (const file of FILE_FIELDS) {
             const chosen = invoiceForm.elements[file.name].files[0];
