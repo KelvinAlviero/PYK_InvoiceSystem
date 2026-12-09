@@ -5,13 +5,41 @@
     background-color: var(--color-accent);
 }
 
+/* Top banner with the "add invoice" button, styled like the reference banner:
+   red gradient, faded artwork on the right, zig-zag bottom edge. */
 .top-box {
+    position: relative;
+    isolation: isolate;
     display: flex;
     height: clamp(51px, 14.4vh, 160px);         /* 20% slimmer than before (was 64px / 18vh / 200px) */
     padding-right: clamp(12px, 1.5vw, 20px);    /* gap between the white button and the box edge */
     align-items: center;
+    overflow: hidden;
     border-radius: var(--box-radius);
+    background: linear-gradient(100deg, var(--color-accent-dark) 0%, var(--color-accent) 100%);
+    box-shadow: 0 8px 20px rgb(148 11 37 / 18%);
     justify-content: flex-end;
+}
+
+.top-box::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url("../assets/artwork.png") right center / auto 330% no-repeat;
+    opacity: 0.3;
+    -webkit-mask-image: linear-gradient(to right, transparent 25%, #000 65%);
+    mask-image: linear-gradient(to right, transparent 25%, #000 65%);
+}
+
+.top-box::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 8px;
+    background:
+        linear-gradient(135deg, var(--color-background) 25%, transparent 25%) 0 100% / 16px 8px repeat-x,
+        linear-gradient(225deg, var(--color-background) 25%, transparent 25%) 0 100% / 16px 8px repeat-x;
 }
 
 .invoice-button {
