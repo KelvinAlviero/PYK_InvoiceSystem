@@ -5,6 +5,9 @@
     --color-background: #D9D9D9; /*PYK White*/
     --color-backdrop: rgb(0 0 0 / 24%);
     --color-success: #009951; /*Green*/
+    --color-warning: #F5C542; /*Yellow: waiting statuses*/
+    --color-warning-text: #4A3500; /*Text on yellow*/
+    --color-danger: #4D0613; /*Very dark red: rejected status (stands out on red panels)*/
     --color-input-text: #000000; /*Text typed into inputs, dropdowns and text areas*/
     --top-bar-height: 84px;
     --top-bar-border-height: 20px;

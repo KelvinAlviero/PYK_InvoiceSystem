@@ -55,7 +55,7 @@ function renderRows() {
             <td>${escapeHtml(invoice.branch_name)}</td>
             <td>${escapeHtml(invoice.po_number)}<br><small>${escapeHtml(invoice.invoice_number)}</small></td>
             <td>${rupiah(invoice.amount)}</td>
-            <td><span class="table-status">${escapeHtml(statusLabel(invoice.status))}</span></td>
+            <td><span class="table-status" data-status="${escapeHtml(invoice.status)}">${escapeHtml(statusLabel(invoice.status))}</span></td>
             <td>${escapeHtml(invoice.status === 'rejected' ? invoice.ap_note : (invoice.revision > 1 ? t('common.revision', { n: invoice.revision }) : '-'))}</td>
             <td><button class="table-action" type="button" data-invoice-index="${index}">
                 ${invoice.status === 'rejected' ? t('vendor.revise') : t('vendor.view')}
