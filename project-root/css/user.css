@@ -7,8 +7,8 @@
 
 .top-box {
     display: flex;
-    height: clamp(64px, 18vh, 200px);
-    padding-right: clamp(24px, 5vw, 64px);
+    height: clamp(51px, 14.4vh, 160px);         /* 20% slimmer than before (was 64px / 18vh / 200px) */
+    padding-right: clamp(12px, 1.5vw, 20px);    /* gap between the white button and the box edge */
     align-items: center;
     border-radius: var(--box-radius);
     justify-content: flex-end;
