@@ -150,6 +150,7 @@ const messages = {
         'vendor.documents': 'Dokumen',
         'vendor.branch': 'Nama Cabang',
         'vendor.price': 'Total tagihan (Rp)',
+        'vendor.chooseBranch': 'Pilih cabang',
         'vendor.po': 'Nomor PO',
         'vendor.invoiceNumber': 'Nomor invoice supplier',
         'vendor.note': 'Catatan (opsional)',
@@ -475,6 +476,7 @@ const messages = {
         'vendor.documents': 'Documents',
         'vendor.branch': 'Branch name',
         'vendor.price': 'Amount (Rp)',
+        'vendor.chooseBranch': 'Choose a branch',
         'vendor.po': 'PO number',
         'vendor.invoiceNumber': 'Supplier invoice number',
         'vendor.note': 'Note (optional)',
@@ -698,7 +700,7 @@ export function setLanguage(language) {
     }
 }
 
-// Locale for dates and numbers (id-ID: 27 Nov 2026, Rp 48.500.000).
+// Locale for dates (id-ID: 27 Nov 2026). Amounts always use commas: see rupiah() in invoiceShared.js.
 export function getLocale() {
     return currentLanguage === 'en' ? 'en-GB' : 'id-ID';
 }

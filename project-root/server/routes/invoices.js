@@ -3,6 +3,7 @@ import { query, withTransaction } from '../db.js';
 import { HttpError, requireLogin, requireRole } from '../lib/auth.js';
 import { filePath, removeFolder, saveFile } from '../lib/storage.js';
 import { pdfFile, pdfUpload } from '../lib/uploads.js';
+import { BRANCHES } from '../lib/branches.js';
 
 // Invoice flow:  vendor submits -> AP Verification approves / rejects (with a note)
 //                -> vendor fixes + resubmits a rejected one -> Treasury pays approved ones.
@@ -50,14 +51,26 @@ function text(body, field, { required = true, max = 200 } = {}) {
     return value || null;
 }
 
-// Rupiah amount: "48500000", "48.500.000" or "48500000.50".
+// Rupiah amount: "48500000", "48,500,000", "48.500.000" or "48500000.50".
 function amount(body) {
     let value = String(body?.amount ?? '').trim();
-    if (/^\d{1,3}(\.\d{3})+$/.test(value)) {
+    if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(value)) {
+        value = value.replaceAll(',', ''); // thousands separators as typed in the form: 48,500,000
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(value)) {
         value = value.replaceAll('.', ''); // Indonesian thousands separators: 48.500.000
     }
     if (!/^\d{1,13}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
         throw new HttpError(400, 'validation.invalidAmount');
+    }
+    return value;
+}
+
+// A branch from the list; allowAlso lets a resubmitted older invoice keep its
+// original branch name even if it is not in the list.
+function branch(body, allowAlso = null) {
+    const value = text(body, 'branchName');
+    if (!BRANCHES.includes(value) && value !== allowAlso) {
+        throw new HttpError(400, 'validation.invalidBranch', { options: BRANCHES.join(', ') });
     }
     return value;
 }
@@ -68,7 +81,7 @@ function invoiceSuffix(shortCode, number) {
 }
 
 function formatRupiah(value) {
-    return `Rp ${Number(value).toLocaleString('id-ID')}`;
+    return `Rp ${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
 // The SQL condition limiting which invoices the current user may see.
@@ -160,6 +173,11 @@ invoicesRouter.get('/', async (req, res) => {
 });
 
 // GET /api/invoices/stats  (admin): counts and totals per status
+// GET /api/invoices/branches  the branch dropdown's options
+invoicesRouter.get('/branches', (_req, res) => {
+    res.json(BRANCHES);
+});
+
 invoicesRouter.get('/stats', requireRole('admin'), async (_req, res) => {
     const { rows } = await query(
         `SELECT status, count(*)::int AS count, coalesce(sum(amount), 0)::text AS total
@@ -251,7 +269,7 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
     const fields = {
-        branchName: text(body, 'branchName'),
+        branchName: branch(body),
         poNumber: text(body, 'poNumber'),
         invoiceNumber: text(body, 'invoiceNumber'),
         amount: amount(body),
@@ -316,7 +334,7 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
     }
 
     const updates = {
-        branch_name: body.branchName !== undefined ? text(body, 'branchName') : current.branch_name,
+        branch_name: body.branchName !== undefined ? branch(body, current.branch_name) : current.branch_name,
         po_number: body.poNumber !== undefined ? text(body, 'poNumber') : current.po_number,
         invoice_number: body.invoiceNumber !== undefined ? text(body, 'invoiceNumber') : current.invoice_number,
         amount: body.amount !== undefined ? amount(body) : current.amount,

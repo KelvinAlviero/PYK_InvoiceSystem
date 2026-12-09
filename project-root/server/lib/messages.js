@@ -43,7 +43,8 @@ const messages = {
         'validation.invalidBank': 'Nama bank tidak valid.',
         'validation.chooseRegion': 'Pilih provinsi, kota, dan kelurahan dari daftar.',
         'validation.regionMismatch': 'Provinsi, kota, dan kelurahan yang dipilih tidak cocok.',
-        'validation.invalidAmount': 'Jumlah harus berupa angka positif (Rupiah), contoh: 48500000.',
+        'validation.invalidAmount': 'Jumlah harus berupa angka positif (Rupiah), contoh: 48,500,000.',
+        'validation.invalidBranch': 'Pilih cabang dari daftar: {options}.',
 
         'users.currentPasswordWrong': 'Kata sandi saat ini salah.',
         'users.invalidStaffRole': 'Role harus salah satu dari: {options}. Vendor mendaftar sendiri.',
@@ -104,7 +105,8 @@ const messages = {
         'validation.invalidBank': 'Invalid bank name.',
         'validation.chooseRegion': 'Please choose a province, city and village from the lists.',
         'validation.regionMismatch': 'The chosen province, city and village do not match.',
-        'validation.invalidAmount': 'Amount must be a positive number (Rupiah), e.g. 48500000.',
+        'validation.invalidAmount': 'Amount must be a positive number (Rupiah), e.g. 48,500,000.',
+        'validation.invalidBranch': 'Choose a branch from the list: {options}.',
 
         'users.currentPasswordWrong': 'Current password is incorrect.',
         'users.invalidStaffRole': 'Role must be one of: {options}. Vendors register themselves.',

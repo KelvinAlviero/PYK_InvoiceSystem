@@ -1,4 +1,5 @@
-// Small helpers shared by the AP Verification and Treasury pages.
+// Small helpers shared by the AP Verification and Treasury pages (rupiah is also
+// used by the vendor and admin pages).
 import { getLocale, t } from '../../i18n.js';
 
 export function escapeHtml(value) {
@@ -10,8 +11,9 @@ export function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
+// Every amount on screen: commas between thousands, e.g. "Rp 48,500,000".
 export function rupiah(value) {
-    return `Rp ${Number(value ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+    return `Rp ${Number(value ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
 export function dateTime(value) {

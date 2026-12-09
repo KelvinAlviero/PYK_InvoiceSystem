@@ -1,5 +1,6 @@
 import { apiRequest, getCurrentUser } from '../../authService.js';
 import { getLocale, t } from '../../i18n.js';
+import { rupiah } from '../components/invoiceShared.js';
 
 // Admin dashboard: monitor the invoice pipeline, approve vendor registrations,
 // manage logins, and read the notification log. AP and Treasury decisions on
@@ -40,10 +41,6 @@ function escapeHtml(value) {
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#039;');
-}
-
-function rupiah(value) {
-    return `Rp ${Number(value ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
 }
 
 function dateTime(value) {

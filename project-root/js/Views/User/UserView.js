@@ -1,5 +1,6 @@
 import { apiRequest } from '../../authService.js';
 import { t } from '../../i18n.js';
+import { rupiah } from '../components/invoiceShared.js';
 
 // Vendor dashboard: the vendor's own invoices, loaded from the API.
 // "Add new invoice" submits a new one; a rejected ("Tidak Sesuai") invoice can be
@@ -37,8 +38,11 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-function rupiah(value) {
-    return `Rp ${Number(value ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+// 1000 -> "1,000", 48500000.5 -> "48,500,000.5" (commas between thousands).
+function formatAmount(value) {
+    const [whole, decimals] = String(value ?? '').replace(/[^\d.]/g, '').split('.');
+    const grouped = (whole.replace(/^0+(?=\d)/, '') || '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return decimals === undefined ? grouped : `${grouped || '0'}.${decimals.slice(0, 2)}`;
 }
 
 function renderRows() {
@@ -103,11 +107,14 @@ export function UserView() {
                         <legend>${t('vendor.details')}</legend>
                         <label>
                             ${t('vendor.branch')}
-                            <input type="text" name="branch-name" maxlength="200" required>
+                            <select name="branch-name" required>
+                                <option value="" selected disabled>${t('vendor.chooseBranch')}</option>
+                            </select>
                         </label>
                         <label>
                             ${t('vendor.price')}
-                            <input type="number" name="price" min="1" step="0.01" required>
+                            <input type="text" name="price" inputmode="decimal" autocomplete="off"
+                                pattern="[0-9]{1,3}(,[0-9]{3})*(\\.[0-9]{1,2})?" placeholder="1,000,000" required>
                         </label>
                         <label>
                             ${t('vendor.po')}
@@ -211,7 +218,7 @@ export function attachInvoiceModalListeners() {
         submitButton.textContent = isRevisionMode ? t('vendor.resubmit') : t('vendor.submit');
         cancelButton.textContent = isReadOnly ? t('common.close') : t('common.cancel');
 
-        invoiceForm.querySelectorAll('input').forEach((input) => {
+        invoiceForm.querySelectorAll('input, select').forEach((input) => {
             input.disabled = isReadOnly;
             if (input.type === 'file') {
                 // New invoices need the 5 required PDFs; a revision only uploads what changed.
@@ -230,15 +237,47 @@ export function attachInvoiceModalListeners() {
 
         if (isOpen) {
             setModalMode(mode);
-            invoiceForm.querySelector('input:not([disabled])')?.focus();
+            invoiceForm.querySelector('input:not([disabled]), select:not([disabled])')?.focus();
         } else {
             activeInvoice = null;
             invoiceButton.focus();
         }
     }
 
+    // Branch dropdown: options come from the server. An older invoice whose branch is
+    // not in the list still shows its own branch name as an extra option.
+    const branchSelect = invoiceForm.elements['branch-name'];
+    let branches = [];
+    function setBranchOptions(current = '') {
+        const names = current && !branches.includes(current) ? [...branches, current] : branches;
+        branchSelect.innerHTML = `
+            <option value="" disabled ${current ? '' : 'selected'}>${escapeHtml(t('vendor.chooseBranch'))}</option>
+            ${names.map((name) => `<option value="${escapeHtml(name)}" ${name === current ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
+        `;
+    }
+    apiRequest('/invoices/branches').then((list) => {
+        branches = list;
+        setBranchOptions(branchSelect.value);
+    }).catch(() => {});
+
+    // Total: add commas while typing (1000 -> 1,000) and keep the cursor in place.
+    const priceInput = invoiceForm.elements.price;
+    priceInput.addEventListener('input', () => {
+        const caret = priceInput.selectionStart ?? priceInput.value.length;
+        const digitsBeforeCaret = priceInput.value.slice(0, caret).replace(/[^\d.]/g, '').length;
+        priceInput.value = formatAmount(priceInput.value);
+        let position = 0;
+        for (let seen = 0; position < priceInput.value.length && seen < digitsBeforeCaret; position += 1) {
+            if (/[\d.]/.test(priceInput.value[position])) {
+                seen += 1;
+            }
+        }
+        priceInput.setSelectionRange(position, position);
+    });
+
     invoiceButton.addEventListener('click', () => {
         invoiceForm.reset();
+        setBranchOptions();
         reviewNote.hidden = true;
         showExistingFiles(null);
         setModalOpen(true, 'add');
@@ -264,8 +303,8 @@ export function attachInvoiceModalListeners() {
 
         invoiceForm.reset();
         activeInvoice = detail;
-        invoiceForm.elements['branch-name'].value = detail.branch_name;
-        invoiceForm.elements.price.value = Number(detail.amount);
+        setBranchOptions(detail.branch_name);
+        invoiceForm.elements.price.value = formatAmount(String(Number(detail.amount)));
         invoiceForm.elements['po-number'].value = detail.po_number;
         invoiceForm.elements['invoice-number'].value = detail.invoice_number;
         invoiceForm.elements['vendor-note'].value = detail.vendor_note ?? '';
@@ -296,7 +335,8 @@ export function attachInvoiceModalListeners() {
 
         const body = new FormData();
         for (const [formName, apiName] of Object.entries(TEXT_FIELDS)) {
-            body.append(apiName, invoiceForm.elements[formName].value.trim());
+            const value = invoiceForm.elements[formName].value.trim();
+            body.append(apiName, formName === 'price' ? value.replaceAll(',', '') : value);
         }
         for (const file of FILE_FIELDS) {
             const chosen = invoiceForm.elements[file.name].files[0];

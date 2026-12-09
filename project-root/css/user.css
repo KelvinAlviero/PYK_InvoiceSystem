@@ -46,7 +46,8 @@
 .invoice-table input:focus-visible,
 .invoice-table select:focus-visible,
 .invoice-modal button:focus-visible,
-.invoice-modal input:focus-visible {
+.invoice-modal input:focus-visible,
+.invoice-modal select:focus-visible {
     outline: 3px solid var(--color-background);
     outline-offset: 2px;
 }
@@ -211,7 +212,8 @@
     font-weight: 700;
 }
 
-.invoice-form input {
+.invoice-form input,
+.invoice-form select {
     width: 100%;
     min-height: 38px;
     padding: 8px 10px;
