@@ -9,48 +9,49 @@ function escapeHtml(value) {
         .replaceAll("'", '&#039;');
 }
 
-// user: the logged-in user from the API, shown on the profile card.
+// user: the logged-in user from the API (name, role and the change-password link).
 // pages: the views this user may open (e.g. ['admin', 'user', ...]); listed under PAGES.
 // activeView: the page currently shown, highlighted in the list.
 // onNavigate(view): called with a page name, 'settings' or 'profile'.
+// The sidebar slides in from the right and is closed until the menu button is pressed.
 export function SidebarComponent({ user = null, pages = [], activeView = '', onNavigate = () => {} } = {}) {
-    const displayName = user?.email ?? '';
-    const displayCompany = user?.company?.name ?? (user ? t('nav.pykStaff') : '');
+    const displayName = user?.company?.name ?? user?.email ?? '';
+    const displayRole = user?.role ? t(`role.${user.role}`) : '';
+    const navButton = (view, label) => `
+        <button class="nav-item" type="button" data-view="${view}"
+            ${view === activeView ? 'aria-current="page"' : ''}>${label}</button>
+    `;
     const html = `
         <div class="sidebar-backdrop" aria-hidden="true"></div>
         <aside class="sidebar" id="page-sidebar" aria-label="${t('nav.sidebar')}" aria-hidden="true" inert>
-            <div class="sidebar-top-cover" aria-hidden="true"></div>
+            <button class="sidebar-close" type="button" aria-label="${t('nav.closeSidebar')}">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/></svg>
+            </button>
+            <div class="sidebar-brand">
+                <img class="sidebar-logo" src="assets/payakumbuh-logo.png" alt="Payakumbuh">
+                <p class="sidebar-title">${t('login.brand')}</p>
+            </div>
 
-            <div class="sidebar-panel">
-                <button class="sidebar-item profile-card" type="button" aria-label="${t('nav.openProfile')}">
-                    <div class="profile-avatar" aria-hidden="true"></div>
-                    <div class="profile-meta">
-                        <span class="profile-name">${escapeHtml(displayName)}</span>
-                        <span class="profile-company">${escapeHtml(displayCompany)}</span>
-                    </div>
-                </button>
+            <div class="sidebar-user">
+                <div class="sidebar-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg>
+                </div>
+                <div class="sidebar-user-meta">
+                    <span class="sidebar-user-name">${escapeHtml(displayName)}</span>
+                    <span class="sidebar-user-role">${escapeHtml(displayRole)}</span>
+                    <button class="sidebar-password-link" type="button">${t('nav.changePassword')}</button>
+                </div>
+            </div>
 
+            <nav class="sidebar-nav">
                 <div class="sidebar-section-label">${t('nav.pages')}</div>
-                ${pages.map((page) => `
-                    <button class="sidebar-item nav-item" type="button" data-view="${page}"
-                        ${page === activeView ? 'aria-current="page"' : ''}>
-                        <span class="nav-icon" aria-hidden="true"></span>
-                        <span>${t(`nav.${page}`)}</span>
-                    </button>
-                `).join('')}
+                ${pages.map((page) => navButton(page, t(`nav.${page}`))).join('')}
 
                 <div class="sidebar-section-label">${t('nav.other')}</div>
-                <button class="sidebar-item nav-item" type="button" data-view="settings"
-                    ${activeView === 'settings' ? 'aria-current="page"' : ''}>
-                    <span class="nav-icon" aria-hidden="true"></span>
-                    <span>${t('nav.settings')}</span>
-                </button>
-
-                <button class="sidebar-item nav-item" type="button" aria-label="${t('nav.notReady', { name: t('nav.inbox') })}" disabled>
-                    <span class="nav-icon" aria-hidden="true"></span>
-                    <span>${t('nav.inbox')}</span>
-                </button>
-            </div>
+                ${navButton('profile', t('nav.profile'))}
+                ${navButton('settings', t('nav.settings'))}
+                <button class="nav-item" type="button" aria-label="${t('nav.notReady', { name: t('nav.inbox') })}" disabled>${t('nav.inbox')}</button>
+            </nav>
         </aside>
     `;
 
@@ -58,9 +59,9 @@ export function SidebarComponent({ user = null, pages = [], activeView = '', onN
         const sidebarToggle = document.querySelector(".sidebar-toggle");
         const sidebarBackdrop = document.querySelector(".sidebar-backdrop");
         const sidebar = document.querySelector(".sidebar");
-        const profileCard = document.querySelector(".profile-card");
+        const passwordLink = document.querySelector(".sidebar-password-link");
 
-        if (!sidebarToggle || !sidebarBackdrop || !sidebar || !profileCard) {
+        if (!sidebarToggle || !sidebarBackdrop || !sidebar || !passwordLink) {
             return;
         }
 
@@ -80,9 +81,18 @@ export function SidebarComponent({ user = null, pages = [], activeView = '', onN
         });
 
         sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
-        profileCard.addEventListener("click", () => {
+        sidebar.querySelector(".sidebar-close")?.addEventListener("click", () => {
+            setSidebarOpen(false);
+            sidebarToggle.focus();
+        });
+        // "Change password": open the profile page with its password form already showing.
+        passwordLink.addEventListener("click", () => {
             setSidebarOpen(false);
             onNavigate('profile');
+            const changePasswordButton = document.querySelector('.change-password-button');
+            if (document.querySelector('.password-form')?.hidden) {
+                changePasswordButton?.click();
+            }
         });
 
         sidebar.querySelectorAll(".nav-item[data-view]").forEach((button) => {
