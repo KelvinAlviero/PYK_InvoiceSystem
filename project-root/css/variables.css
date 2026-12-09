@@ -8,6 +8,7 @@
     --color-input-text: #000000; /*Text typed into inputs, dropdowns and text areas*/
     --top-bar-height: 84px;
     --top-bar-border-height: 20px;
+    --login-top-bar-extra: 50px; /*How much taller the top bar is on login / registration*/
     --layout-gap: clamp(16px, 3vh, 24px);
     --page-gutter: 24px;
     --content-width: 1000px;

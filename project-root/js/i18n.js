@@ -74,6 +74,10 @@ const messages = {
 
         // Login
         'login.title': 'Masuk',
+        'login.rememberMe': 'Ingat saya',
+        'login.noAccount': 'Belum punya akun vendor?',
+        'login.welcome': 'Selamat datang di',
+        'login.brand': 'PYK Vendor management system',
         'login.email': 'Email',
         'login.password': 'Kata sandi',
         'login.register': 'Daftar sebagai vendor',
@@ -398,6 +402,10 @@ const messages = {
         'settings.saved': 'Language changed to English.',
 
         'login.title': 'Login',
+        'login.rememberMe': 'Remember me',
+        'login.noAccount': "Don't have a vendor account?",
+        'login.welcome': 'Welcome to',
+        'login.brand': 'PYK Vendor management system',
         'login.email': 'Email',
         'login.password': 'Password',
         'login.register': 'Register as a vendor',

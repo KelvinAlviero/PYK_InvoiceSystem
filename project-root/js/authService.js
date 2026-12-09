@@ -49,8 +49,9 @@ export async function initAuth() {
     return currentUser;
 }
 
-export async function login(email, password) {
-    const result = await apiRequest('/auth/login', { method: 'POST', body: { email, password } });
+// remember: keep the login after the browser closes (otherwise it ends with the browser).
+export async function login(email, password, remember = false) {
+    const result = await apiRequest('/auth/login', { method: 'POST', body: { email, password, remember } });
     currentUser = result.user;
     return currentUser;
 }

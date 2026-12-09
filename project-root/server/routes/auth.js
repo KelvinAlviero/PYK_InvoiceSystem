@@ -70,7 +70,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
         throw new HttpError(403, blockReason);
     }
 
-    await createSession(res, user.id);
+    await createSession(res, user.id, { remember: req.body?.remember === true });
     res.json({ success: true, user: publicUser(user) });
 });
 

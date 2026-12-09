@@ -1,12 +1,13 @@
 import { t } from '../../i18n.js';
 
-// Shown on every page after login (not on the login / registration pages).
-export function TopBarComponent() {
+// isLogin: the login / registration version is taller (see login.css) and has no
+// menu button, since there is no sidebar before logging in.
+export function TopBarComponent({ isLogin = false } = {}) {
     return  `
-        <header class="top-bar" aria-label="Top navigation">
+        <header class="top-bar${isLogin ? ' top-bar--login' : ''}" aria-label="Top navigation">
             <img class="top-bar-image" src="assets/payakumbuh-logo.png" alt="Payakumbuh">
 
-            <button
+            ${isLogin ? '' : `<button
                 class="sidebar-toggle"
                 type="button"
                 aria-label="${t('nav.openSidebar')}"
@@ -20,7 +21,7 @@ export function TopBarComponent() {
                     stroke-linecap="round"
                     stroke-width="2"></path>
                 </svg>
-            </button>
+            </button>`}
         </header>
     `;
 }

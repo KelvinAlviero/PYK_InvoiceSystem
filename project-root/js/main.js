@@ -1,9 +1,9 @@
-import { TopBarComponent } from './Views/components/TopBar.js?v=2';
+import { TopBarComponent } from './Views/components/TopBar.js?v=3';
 import { SidebarComponent } from './Views/components/SideBar.js?v=2';
 import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=8';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
-import { LoginView } from './Views/Login/LoginView.js';
-import { RegistrationView } from './Views/Registration/RegistrationView.js?v=2';
+import { LoginView } from './Views/Login/LoginView.js?v=4';
+import { RegistrationView } from './Views/Registration/RegistrationView.js?v=4';
 import { registrationSteps } from './Views/Registration/registrationSteps.js?v=2';
 import { collectRegistrationData } from './Views/Registration/registrationState.js';
 import { submitRegistration } from './Views/Registration/registrationService.js';
@@ -201,7 +201,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
     }
 
     appContainer.innerHTML = `
-        ${isLoginView ? '' : TopBarComponent()}
+        ${TopBarComponent({ isLogin: isLoginView })}
         <main class="page-content">
             ${currentView}
         </main>
@@ -289,7 +289,8 @@ function renderApp(activeView = 'user', authMode = 'login') {
 
                 const user = await login(
                     String(currentData.email ?? '').trim(),
-                    String(currentData.password ?? '')
+                    String(currentData.password ?? ''),
+                    currentData.rememberMe === 'on'
                 );
                 const homeView = getRoleHomeView(user.role);
 
