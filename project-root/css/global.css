@@ -611,7 +611,11 @@ body.sidebar-open .sidebar {
     grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
     gap: clamp(28px, 5.6vw, 72px);
     width: min(88.3%, 1240px);
-    height: calc(100dvh - var(--top-bar-height) - var(--top-bar-border-height) - var(--invoice-top-gap));
+    /* Fill the rest of the page down to the bottom edge (span both rows of .page-content
+       so its empty second row and gap don't leave a strip below, or make the page scroll). */
+    grid-row: 1 / -1;
+    align-self: stretch;
+    height: calc(100dvh - var(--top-bar-height) - var(--top-bar-border-height) - var(--layout-gap) - var(--invoice-top-gap));
     min-height: 344px;
     margin: var(--invoice-top-gap) auto 0;
     position: relative;
@@ -662,6 +666,39 @@ body.sidebar-open .sidebar {
     color: #fff;
     font-size: 10px;
     white-space: nowrap;
+}
+
+.invoice-list-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 10px 11px;
+    background-color: var(--color-accent-dark);
+    border-bottom: 1px solid rgb(255 255 255 / 30%);
+}
+
+.invoice-search,
+.invoice-sort {
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: #fff;
+    color: var(--color-input-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.invoice-sort {
+    cursor: pointer;
+}
+
+.invoice-search:focus-visible,
+.invoice-sort:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 .invoice-list {

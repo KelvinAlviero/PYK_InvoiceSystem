@@ -2,7 +2,7 @@ import express from 'express';
 import { query, withTransaction } from '../db.js';
 import { HttpError, requireLogin, requireRole } from '../lib/auth.js';
 import { filePath, removeFolder, saveFile } from '../lib/storage.js';
-import { pdfFile, pdfUpload } from '../lib/uploads.js';
+import { FILE_KINDS, checkedFile, fileUpload } from '../lib/uploads.js';
 import { BRANCHES } from '../lib/branches.js';
 
 // Invoice flow:  vendor submits -> AP Verification approves / rejects (with a note)
@@ -30,8 +30,10 @@ const SUBMIT_DOCUMENTS = {
 };
 const REQUIRED_DOCUMENTS = ['purchaseOrder', 'goodsReceipt', 'supplierInvoice', 'deliveryNote', 'taxInvoice'];
 
-const parseSubmitUpload = pdfUpload(Object.keys(SUBMIT_DOCUMENTS));
-const parsePaymentUpload = pdfUpload(['paymentProof']);
+// Vendors may send PDF, PNG or JPEG (images are cleaned, see lib/uploads.js); Treasury's proof stays PDF.
+const VENDOR_FILE_KINDS = ['pdf', 'png', 'jpeg'];
+const parseSubmitUpload = fileUpload(Object.keys(SUBMIT_DOCUMENTS));
+const parsePaymentUpload = fileUpload(['paymentProof']);
 
 function idParam(value) {
     if (!/^\d+$/.test(value)) {
@@ -125,7 +127,9 @@ async function notify(client, invoice, kind, subject, body) {
     );
 }
 
-async function saveInvoiceDocument(client, invoiceId, documentType, file, storageKey) {
+// storageKey is given without an extension; the file's real kind decides it (.pdf/.png/.jpg).
+async function saveInvoiceDocument(client, invoiceId, documentType, file, storageKeyBase) {
+    const storageKey = `${storageKeyBase}.${FILE_KINDS[file.kind].extension}`;
     await saveFile(storageKey, file.buffer);
     await client.query(
         `INSERT INTO invoice_documents (invoice_id, document_type, original_name, storage_key, size_bytes)
@@ -243,7 +247,7 @@ invoicesRouter.get('/:id', async (req, res) => {
     });
 });
 
-// GET /api/invoices/:id/documents/:type  streams the PDF
+// GET /api/invoices/:id/documents/:type  streams the file (PDF or image)
 invoicesRouter.get('/:id/documents/:type', async (req, res) => {
     const invoice = await loadVisibleInvoice(req.user, req.params.id);
     const { rows: [doc] } = await query(
@@ -253,7 +257,8 @@ invoicesRouter.get('/:id/documents/:type', async (req, res) => {
     if (!doc) {
         throw new HttpError(404, 'documents.notFound');
     }
-    res.set('Content-Type', 'application/pdf');
+    const kind = Object.values(FILE_KINDS).find((k) => doc.storage_key.endsWith(`.${k.extension}`)) ?? FILE_KINDS.pdf;
+    res.set('Content-Type', kind.contentType);
     res.set('Content-Disposition', `inline; filename="${doc.original_name.replace(/[^\w.\- ]/g, '_')}"`);
     res.set('X-Content-Type-Options', 'nosniff');
     res.sendFile(filePath(doc.storage_key));
@@ -278,7 +283,7 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
 
     const documents = [];
     for (const [field, documentType] of Object.entries(SUBMIT_DOCUMENTS)) {
-        const file = pdfFile(req.files, field);
+        const file = checkedFile(req.files, field, VENDOR_FILE_KINDS);
         if (!file && REQUIRED_DOCUMENTS.includes(field)) {
             throw new HttpError(400, 'validation.missingDocument', { field });
         }
@@ -309,7 +314,7 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
             );
             folder = `invoices/${invoice.id}`;
             for (const { documentType, file } of documents) {
-                await saveInvoiceDocument(client, invoice.id, documentType, file, `${folder}/r1-${documentType}.pdf`);
+                await saveInvoiceDocument(client, invoice.id, documentType, file, `${folder}/r1-${documentType}`);
             }
             await addEvent(client, invoice.id, req.user.id, 'submitted', fields.vendorNote);
             return invoice;
@@ -343,7 +348,7 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
             : current.vendor_note
     };
     const replacements = Object.entries(SUBMIT_DOCUMENTS)
-        .map(([field, documentType]) => ({ documentType, file: pdfFile(req.files, field) }))
+        .map(([field, documentType]) => ({ documentType, file: checkedFile(req.files, field, VENDOR_FILE_KINDS) }))
         .filter(({ file }) => file);
 
     const revision = current.revision + 1;
@@ -364,7 +369,7 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => 
         // New file names per revision, so earlier versions stay on disk for the record.
         for (const { documentType, file } of replacements) {
             await saveInvoiceDocument(client, current.id, documentType, file,
-                `invoices/${current.id}/r${revision}-${documentType}.pdf`);
+                `invoices/${current.id}/r${revision}-${documentType}`);
         }
         await addEvent(client, current.id, req.user.id, 'resubmitted', updates.vendor_note);
         return invoice;
@@ -433,7 +438,7 @@ invoicesRouter.post('/:id/pay', requireRole('treasury'), async (req, res) => {
     const paymentMethod = String(body.paymentMethod ?? '');
     const paymentReference = text(body, 'paymentReference', { max: 100 });
     const paidToAccount = Number(body.paidToAccount);
-    const proof = pdfFile(req.files, 'paymentProof');
+    const proof = checkedFile(req.files, 'paymentProof', ['pdf']);
 
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
         throw new HttpError(400, 'invoices.invalidPaymentMethod', { options: PAYMENT_METHODS.join(', ') });
@@ -460,7 +465,7 @@ invoicesRouter.post('/:id/pay', requireRole('treasury'), async (req, res) => {
             [invoice.company_id, paidToAccount]
         );
         if (proof) {
-            await saveInvoiceDocument(client, invoice.id, 'payment_proof', proof, `invoices/${invoice.id}/payment_proof.pdf`);
+            await saveInvoiceDocument(client, invoice.id, 'payment_proof', proof, `invoices/${invoice.id}/payment_proof`);
         }
         await addEvent(client, invoice.id, req.user.id, 'paid', `${paymentMethod} - ref ${paymentReference}`);
         await notify(client, invoice, 'invoice_paid',

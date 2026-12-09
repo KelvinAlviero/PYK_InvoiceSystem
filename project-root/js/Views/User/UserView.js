@@ -11,6 +11,8 @@ function statusLabel(status) {
 }
 
 // form field name -> API field name / document type
+// File types vendors may upload (the server checks the real contents too).
+const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
 const TEXT_FIELDS = {
     'branch-name': 'branchName',
     'price': 'amount',
@@ -134,7 +136,7 @@ export function UserView() {
                         ${FILE_FIELDS.map((file) => `
                             <label class="file-field">
                                 ${escapeHtml(t(`vendor.file.${file.name}`))}
-                                <input type="file" name="${file.name}" accept=".pdf,application/pdf" ${file.required ? 'required' : ''}>
+                                <input type="file" name="${file.name}" accept="${ACCEPTED_FILES}" ${file.required ? 'required' : ''}>
                             </label>
                         `).join('')}
                     </fieldset>
@@ -343,8 +345,8 @@ export function attachInvoiceModalListeners() {
             if (!chosen) {
                 continue;
             }
-            if (!chosen.type.includes('pdf') && !chosen.name.toLowerCase().endsWith('.pdf')) {
-                showMessage(t('common.notPdf', { name: chosen.name }));
+            if (!/\.(pdf|png|jpe?g)$/i.test(chosen.name)) {
+                showMessage(t('common.badFileType', { name: chosen.name }));
                 return;
             }
             if (chosen.size > 5 * 1024 * 1024) {

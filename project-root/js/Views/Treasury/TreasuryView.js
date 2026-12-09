@@ -1,6 +1,9 @@
 import { apiRequest } from '../../authService.js';
 import { t } from '../../i18n.js';
-import { dateTime, escapeHtml, renderDocumentLinks, renderInvoiceCard, rupiah } from '../components/invoiceShared.js';
+import {
+    attachListControls, dateTime, escapeHtml, filterAndSortInvoices, renderDocumentLinks, renderInvoiceCard,
+    renderListControls, rupiah
+} from '../components/invoiceShared.js';
 
 // Treasury: invoices AP marked SESUAI ("Siap Dibayar"), oldest first. Treasury fills
 // in the transfer details, attaches the proof, confirms, and the invoice becomes Lunas.
@@ -9,7 +12,8 @@ import { dateTime, escapeHtml, renderDocumentLinks, renderInvoiceCard, rupiah } 
 const PAYMENT_METHODS = ['RTGS/SKN', 'BI-FAST', 'Giro/Cek'];
 const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
-let treasuryInvoices = [];
+let treasuryInvoices = [];   // every approved invoice from the API
+let visible = [];             // the ones shown, after search + sort
 
 function renderInvoiceDetails(invoice) {
     return `
@@ -125,6 +129,7 @@ export function TreasuryView() {
                     <h1 id="ready-invoices-title">${t('tr.title')}</h1>
                     <span class="invoice-count">${t('common.invoiceCount', { count: '...' })}</span>
                 </header>
+                ${renderListControls()}
 
                 <div class="invoice-list" aria-label="${t('tr.listLabel')}">
                     <p class="invoice-list-empty">${t('common.loading')}</p>
@@ -280,22 +285,37 @@ export function TreasuryView() {
         detailBody.innerHTML = `<p class="empty-detail-message">${escapeHtml(message || t('tr.choose'))}</p>`;
 
         try {
-            treasuryInvoices = (await apiRequest('/invoices?status=approved'))
-                .sort((a, b) => new Date(a.ap_reviewed_at) - new Date(b.ap_reviewed_at)); // oldest approval first
+            treasuryInvoices = await apiRequest('/invoices?status=approved');
         } catch (error) {
             list.innerHTML = `<p class="invoice-list-empty">${escapeHtml(t('common.loadFailed', { error: error.message }))}</p>`;
             return;
         }
+        renderInvoices();
+    }
 
-        count.textContent = t('common.invoiceCount', { count: treasuryInvoices.length });
-        list.innerHTML = treasuryInvoices.length
-            ? treasuryInvoices.map((invoice, index) => renderInvoiceCard(invoice, index, t('tr.apVerified'))).join('')
-            : `<p class="invoice-list-empty">${t('tr.empty')}</p>`;
+    let getControls = () => ({});
+
+    // Draw the list from `treasuryInvoices` using the current search text and sort order
+    // (dates here are when AP approved the invoice).
+    function renderInvoices() {
+        const list = document.querySelector('.invoice-list');
+        const count = document.querySelector('.invoice-count');
+        const detailBody = document.querySelector('.invoice-detail-body');
+        if (!list || !count || !detailBody) return;
+
+        visible = filterAndSortInvoices(treasuryInvoices, { ...getControls(), dateField: 'ap_reviewed_at' });
+        count.textContent = t('common.invoiceCount', { count: visible.length });
+        list.innerHTML = visible.length
+            ? visible.map((invoice, index) => renderInvoiceCard(
+                invoice, index,
+                invoice.revision > 1 ? `${t('tr.apVerified')} · ${t('common.revision', { n: invoice.revision })}` : t('tr.apVerified')
+            )).join('')
+            : `<p class="invoice-list-empty">${treasuryInvoices.length ? t('list.noMatch') : t('tr.empty')}</p>`;
 
         const invoiceCards = list.querySelectorAll('.invoice-card[data-invoice-index]');
         invoiceCards.forEach((invoiceCard) => {
             invoiceCard.addEventListener('click', async () => {
-                const selected = treasuryInvoices[Number(invoiceCard.dataset.invoiceIndex)];
+                const selected = visible[Number(invoiceCard.dataset.invoiceIndex)];
                 if (!selected) return;
 
                 invoiceCards.forEach((card) => {
@@ -318,6 +338,8 @@ export function TreasuryView() {
     }
 
     function attachListeners() {
+        const panel = document.querySelector('.invoice-list-panel');
+        if (panel) getControls = attachListControls(panel, renderInvoices);
         loadInvoices();
     }
 
