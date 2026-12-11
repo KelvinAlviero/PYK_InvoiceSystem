@@ -443,16 +443,22 @@ export function attachInvoiceModalListeners() {
     tableBody.addEventListener('click', async (event) => {
         const viewButton = event.target.closest('.table-action');
         const invoice = invoices[Number(viewButton?.dataset.invoiceIndex)];
-        if (!invoice || pendingSubmission) {
+        if (!invoice || pendingSubmission || viewButton.classList.contains('is-loading')) {
             return;
         }
 
+        // Dim the button and spin until the invoice has loaded.
+        viewButton.classList.add('is-loading');
+        viewButton.setAttribute('aria-busy', 'true');
         let detail;
         try {
             detail = await apiRequest(`/invoices/${encodeURIComponent(invoice.id)}`);
         } catch (error) {
             window.alert(error.message);
             return;
+        } finally {
+            viewButton.classList.remove('is-loading');
+            viewButton.removeAttribute('aria-busy');
         }
 
         invoiceForm.reset();

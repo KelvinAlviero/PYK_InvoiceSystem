@@ -1,6 +1,6 @@
 import { TopBarComponent } from './Views/components/TopBar.js?v=3';
 import { SidebarComponent } from './Views/components/SideBar.js?v=2';
-import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=11';
+import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=12';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
 import { LoginView } from './Views/Login/LoginView.js?v=4';
 import { RegistrationView } from './Views/Registration/RegistrationView.js?v=4';

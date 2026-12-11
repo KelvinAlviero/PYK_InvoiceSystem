@@ -189,8 +189,39 @@
 }
 
 .table-action {
+    position: relative;
     cursor: pointer;
     font-weight: 700;
+    transition: opacity 120ms ease;
+}
+
+/* Pressed: dim a little. Loading (invoice being fetched): stay dim with a spinner. */
+.table-action:active,
+.table-action.is-loading {
+    opacity: 0.6;
+}
+
+.table-action.is-loading {
+    padding-left: 30px;
+    cursor: progress;
+}
+
+.table-action.is-loading::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    width: 12px;
+    height: 12px;
+    margin-top: -8px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: button-spin 700ms linear infinite;
+}
+
+@keyframes button-spin {
+    to { transform: rotate(360deg); }
 }
 
 .invoice-modal-backdrop {
@@ -391,6 +422,21 @@
 .invoice-submit {
     background-color: var(--color-accent-dark);
     color: var(--color-background);
+}
+
+/* Kirim, Batal/Tutup and the X dim a little while pressed. Kirim also stays dim
+   while its confirmation pop-up is open. */
+.invoice-submit,
+.invoice-cancel,
+.invoice-modal-close {
+    transition: opacity 120ms ease;
+}
+
+.invoice-submit:active,
+.invoice-cancel:active,
+.invoice-modal-close:active,
+body:has(#invoice-confirmation-modal:not([hidden])) .invoice-submit {
+    opacity: 0.6;
 }
 
 body.invoice-modal-open .invoice-modal-backdrop {
