@@ -5,6 +5,7 @@ import { pool } from './db.js';
 import { HttpError, loadUser } from './lib/auth.js';
 import { requestLanguage, translate } from './lib/messages.js';
 import { deleteExpiredSessions } from './lib/sessions.js';
+import { securityHeaders } from './lib/securityHeaders.js';
 import { authRouter } from './routes/auth.js';
 import { invoicesRouter } from './routes/invoices.js';
 import { notificationsRouter } from './routes/notifications.js';
@@ -17,6 +18,7 @@ const app = express();
 // Railway sits behind a proxy: trust it so req.ip (rate limiting) and secure cookies work.
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(securityHeaders);
 
 // ---------------------------------------------------------------------------
 // API

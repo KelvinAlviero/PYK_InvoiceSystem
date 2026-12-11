@@ -1,4 +1,6 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { requestLanguage, translate } from '../lib/messages.js';
 import { query, withTransaction } from '../db.js';
 import { HttpError, requireLogin, requireRole } from '../lib/auth.js';
 import { filePath, removeFolder, saveFile } from '../lib/storage.js';
@@ -32,6 +34,21 @@ const REQUIRED_DOCUMENTS = ['purchaseOrder', 'goodsReceipt', 'supplierInvoice', 
 
 // Vendors may send PDF, PNG or JPEG (images are cleaned, see lib/uploads.js); Treasury's proof stays PDF.
 const VENDOR_FILE_KINDS = ['pdf', 'png', 'jpeg'];
+// Each vendor login may send at most 20 invoices (new or resubmitted) per hour. Stops a
+// stolen or misused account from filling the upload storage (up to 30 MB per invoice).
+const submissionLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => `vendor:${req.user.id}`,
+    handler: (req, res, _next, options) => {
+        res.status(options.statusCode).json({
+            success: false, message: translate(requestLanguage(req), 'invoices.tooManySubmissions')
+        });
+    }
+});
+
 const parseSubmitUpload = fileUpload(Object.keys(SUBMIT_DOCUMENTS));
 const parsePaymentUpload = fileUpload(['paymentProof']);
 
@@ -293,7 +310,7 @@ invoicesRouter.get('/:id/documents/:type', async (req, res) => {
 
 // POST /api/invoices  fields: branchName, amount, vendorNote?  (PO and invoice numbers are generated)
 //                     files:  purchaseOrder, goodsReceipt, supplierInvoice, deliveryNote, taxInvoice, notesDocument?
-invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
+invoicesRouter.post('/', requireRole('vendor'), submissionLimiter, async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
     const fields = {
@@ -357,7 +374,7 @@ invoicesRouter.post('/', requireRole('vendor'), async (req, res) => {
 
 // POST /api/invoices/:id/resubmit  (only a rejected invoice of your own company)
 // Any of the submit fields/files may be sent; only those are changed.
-invoicesRouter.post('/:id/resubmit', requireRole('vendor'), async (req, res) => {
+invoicesRouter.post('/:id/resubmit', requireRole('vendor'), submissionLimiter, async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
     const current = await loadVisibleInvoice(req.user, req.params.id);

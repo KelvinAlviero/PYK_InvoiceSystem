@@ -25,6 +25,20 @@ const loginLimiter = rateLimit({
     handler: limitReached('auth.tooManyLogins')
 });
 
+// Also count failed logins per email address, whatever IP they come from, so someone
+// spreading guesses over many IPs still gets at most 5 tries per account per 15 minutes.
+// (A correct password is not counted, so the real owner is only locked out while an
+// attack is actually going on, and only for 15 minutes.)
+const loginAccountLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: false,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `account:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+    handler: limitReached('auth.tooManyLogins')
+});
+
 const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     limit: 10,
@@ -37,7 +51,7 @@ const registerLimiter = rateLimit({
 // Login / logout / who am I
 // ---------------------------------------------------------------------------
 
-authRouter.post('/login', loginLimiter, async (req, res) => {
+authRouter.post('/login', loginLimiter, loginAccountLimiter, async (req, res) => {
     const email = String(req.body?.email ?? '').trim();
     const password = String(req.body?.password ?? '');
 

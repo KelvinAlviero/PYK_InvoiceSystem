@@ -63,6 +63,22 @@
     font-weight: 800;
 }
 
+/* Narrow screens: greeting on top, button underneath, so neither gets squeezed. */
+@media (max-width: 560px) {
+    .top-box {
+        height: auto;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 16px clamp(12px, 4vw, 20px);
+    }
+
+    .top-box-greeting {
+        flex: 1 0 100%;
+        margin: 0;
+        padding-right: 0;
+    }
+}
+
 .invoice-button {
     display: inline-flex;
     width: 20%;

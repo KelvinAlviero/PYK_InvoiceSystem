@@ -8,11 +8,14 @@ function hashToken(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function cookieOptions() {
+// secure: only sent over HTTPS. On whenever the request came in over HTTPS (Railway;
+// 'trust proxy' in index.js makes req.secure see that) or NODE_ENV=production, so it no
+// longer depends on that variable being set. Plain-http localhost still works.
+function cookieOptions(req) {
     return {
         httpOnly: true, // page JavaScript cannot read it, so XSS cannot steal it
         sameSite: 'lax', // not sent on cross-site POSTs (basic CSRF protection)
-        secure: config.isProduction,
+        secure: config.isProduction || Boolean(req?.secure),
         path: '/'
     };
 }
@@ -28,7 +31,8 @@ export async function createSession(res, userId, { remember = true } = {}) {
         [hashToken(token), userId, expiresAt]
     );
 
-    res.cookie(SESSION_COOKIE, token, remember ? { ...cookieOptions(), expires: expiresAt } : cookieOptions());
+    const options = cookieOptions(res.req);
+    res.cookie(SESSION_COOKIE, token, remember ? { ...options, expires: expiresAt } : options);
 }
 
 export async function destroySession(req, res) {
@@ -36,7 +40,7 @@ export async function destroySession(req, res) {
     if (token) {
         await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
     }
-    res.clearCookie(SESSION_COOKIE, cookieOptions());
+    res.clearCookie(SESSION_COOKIE, cookieOptions(req));
 }
 
 export function readSessionCookie(req) {
