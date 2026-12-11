@@ -1,15 +1,15 @@
 /* AP Verification page only. The list/detail layout it shares with Treasury is in global.css. */
 
 .transfer-reject-button {
-    min-height: 32px;
-    padding: 0 16px;
+    min-height: 43px;
+    padding: 0 21.5px;
     border: 1px solid rgb(255 255 255 / 75%);
     border-radius: 18px;
     background: transparent;
     color: #fff;
     cursor: pointer;
     font: inherit;
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .transfer-reject-button:hover:not(:disabled) {

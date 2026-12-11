@@ -75,10 +75,55 @@ function renderRows() {
     `).join('');
 }
 
+// Status tracker in the invoice pop-up: 4 numbered dots joined by a line, labels above.
+// The line and dots are red up to the step the invoice is at; later steps stay grey.
+// A rejected invoice stops at step 2, shown as "Tidak Sesuai".
+const PROGRESS_STEPS = ['progress.submitted', 'progress.awaitingVerification', 'progress.awaitingPayment', 'progress.paid'];
+const PROGRESS_POSITION = { submitted: 2, rejected: 2, approved: 3, paid: 4 };
+
+function renderProgress(status) {
+    const current = PROGRESS_POSITION[status] ?? 1;
+    const isRejected = status === 'rejected';
+    const steps = PROGRESS_STEPS.map((key, index) => {
+        const step = index + 1;
+        const state = step < current ? 'is-done' : step === current ? 'is-current' : '';
+        const label = isRejected && step === current ? t('status.rejected') : t(key);
+        return `
+            <li class="invoice-progress-step ${state} ${isRejected && step === current ? 'is-rejected' : ''}"
+                ${step === current ? 'aria-current="step"' : ''}>
+                <span class="invoice-progress-label">${escapeHtml(label)}</span>
+                <span class="invoice-progress-dot">${step}</span>
+            </li>
+        `;
+    }).join('');
+    return `<ol class="invoice-progress" style="--progress: ${(current - 1) / (PROGRESS_STEPS.length - 1)}"
+        aria-label="${escapeHtml(t('progress.label'))}">${steps}</ol>`;
+}
+
+// "Selamat pagi/siang/sore/malam" by the clock on the user's own device:
+// pagi 04:00-10:59, siang 11:00-14:59, sore 15:00-17:59, malam 18:00-03:59.
+function greetingKey(date = new Date()) {
+    const hour = date.getHours();
+    if (hour >= 4 && hour < 11) return 'vendor.greeting.morning';
+    if (hour >= 11 && hour < 15) return 'vendor.greeting.midday';
+    if (hour >= 15 && hour < 18) return 'vendor.greeting.afternoon';
+    return 'vendor.greeting.night';
+}
+
+// For now the name is the part of the email before "@" (Bandit@gmail.com -> Bandit).
+function displayName(user) {
+    return String(user?.email ?? '').split('@')[0];
+}
+
 // Display for the vendor dashboard
-export function UserView() {
+export function UserView(user = null) {
+    const name = displayName(user);
     return `
         <section class="box top-box" >
+            <p class="top-box-greeting">
+                <span>${escapeHtml(t(greetingKey()))}</span>
+                ${name ? `<strong>${escapeHtml(name)}</strong>` : ''}
+            </p>
             <button class="invoice-button" type="button" aria-controls="invoice-modal" aria-expanded="false">
                 <span class="invoice-button-mark" aria-hidden="true">+</span>
                 <span>${t('vendor.add')}</span>
@@ -112,6 +157,7 @@ export function UserView() {
                 <button class="invoice-modal-close" type="button" aria-label="${t('vendor.modal.close')}">X</button>
             </header>
             <form class="invoice-form">
+                <div class="invoice-progress-wrap" hidden></div>
                 <p class="invoice-form-review" hidden></p>
                 <div class="invoice-form-body">
                     <fieldset class="invoice-details">
@@ -166,7 +212,70 @@ export function UserView() {
                 </div>
             </form>
         </section>
+
+        <!-- Confirmation before sending (same look as AP Verification and Treasury). -->
+        <div class="payment-confirmation-backdrop" id="invoice-confirmation-modal" hidden>
+            <section class="payment-confirmation-dialog" role="dialog" aria-modal="true"
+                aria-labelledby="invoice-confirmation-title" aria-describedby="invoice-confirmation-message">
+                <div class="payment-confirmation-icon" aria-hidden="true">?</div>
+                <h2 id="invoice-confirmation-title">${t('vendor.confirmTitle')}</h2>
+                <p id="invoice-confirmation-message"></p>
+                <div class="payment-confirmation-actions">
+                    <button class="payment-confirmation-cancel" type="button">${t('common.cancel')}</button>
+                    <button class="payment-confirmation-accept" type="button">${t('vendor.yesSend')}</button>
+                </div>
+            </section>
+        </div>
     `;
+}
+
+// How long the vendor can undo a submission before it is really sent.
+const UNDO_SECONDS = 10;
+
+// Top-right pop-up: red tick, message, "Batalkan" button and a red bar that shrinks
+// over UNDO_SECONDS. Calls onExpire() when the time runs out, or onUndo() if the
+// button is pressed. Lives on <body> so it survives the page re-rendering.
+function showUndoToast(message, { onUndo, onExpire }) {
+    document.querySelector('.undo-toast')?.remove();
+    const toast = document.createElement('div');
+    toast.className = 'undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.style.setProperty('--undo-duration', `${UNDO_SECONDS}s`);
+    toast.innerHTML = `
+        <div class="undo-toast-body">
+            <svg class="undo-toast-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+                <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="undo-toast-text">
+                <strong>${escapeHtml(message)}</strong>
+                <button class="undo-toast-button" type="button">${escapeHtml(t('vendor.undo'))}</button>
+            </div>
+        </div>
+        <div class="undo-toast-bar" aria-hidden="true"></div>
+    `;
+    document.body.append(toast);
+    requestAnimationFrame(() => toast.classList.add('is-visible'));
+
+    let finished = false;
+    const close = () => {
+        toast.classList.remove('is-visible');
+        setTimeout(() => toast.remove(), 300);
+    };
+    const timer = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        close();
+        onExpire();
+    }, UNDO_SECONDS * 1000);
+    toast.querySelector('.undo-toast-button').addEventListener('click', () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        close();
+        onUndo();
+    });
 }
 
 // Loads the vendor's invoices and wires the table + modal. Call after UserView() is in the page.
@@ -182,13 +291,24 @@ export function attachInvoiceModalListeners() {
     const modalTitle = document.querySelector('#invoice-modal-title');
     const reviewNote = document.querySelector('.invoice-form-review');
     const formMessage = document.querySelector('.invoice-form-message');
+    const progressWrap = document.querySelector('.invoice-progress-wrap');
+    const confirmModal = document.querySelector('#invoice-confirmation-modal');
 
     if (!tableBody || !invoiceButton || !modalBackdrop || !modal || !closeButton || !cancelButton
-        || !invoiceForm || !submitButton || !modalTitle || !reviewNote || !formMessage) {
+        || !invoiceForm || !submitButton || !modalTitle || !reviewNote || !formMessage || !progressWrap || !confirmModal) {
         return;
     }
 
     let activeInvoice = null;
+    let pendingSubmission = null;   // set while the undo countdown runs
+    let confirmedBody = null;       // the form data waiting for "Ya, kirim"
+
+    // Leaving the page during the countdown would lose the invoice, so ask first.
+    window.addEventListener('beforeunload', (event) => {
+        if (pendingSubmission) {
+            event.preventDefault();
+        }
+    });
 
     function showMessage(text) {
         formMessage.textContent = text;
@@ -302,6 +422,9 @@ export function attachInvoiceModalListeners() {
     }
 
     invoiceButton.addEventListener('click', () => {
+        if (pendingSubmission) {
+            return; // finish (or undo) the one being sent first
+        }
         invoiceForm.reset();
         showNumbers('…', '…');
         apiRequest('/invoices/next-numbers')
@@ -309,6 +432,7 @@ export function attachInvoiceModalListeners() {
             .catch(() => showNumbers('', ''));
         setBranchOptions();
         reviewNote.hidden = true;
+        progressWrap.hidden = true;
         showExistingFiles(null);
         setModalOpen(true, 'add');
     });
@@ -319,7 +443,7 @@ export function attachInvoiceModalListeners() {
     tableBody.addEventListener('click', async (event) => {
         const viewButton = event.target.closest('.table-action');
         const invoice = invoices[Number(viewButton?.dataset.invoiceIndex)];
-        if (!invoice) {
+        if (!invoice || pendingSubmission) {
             return;
         }
 
@@ -339,7 +463,10 @@ export function attachInvoiceModalListeners() {
         invoiceForm.elements['vendor-note'].value = detail.vendor_note ?? '';
         showExistingFiles(detail);
 
-        const reviewLines = [t('vendor.statusLine', { status: statusLabel(detail.status) })];
+        progressWrap.innerHTML = renderProgress(detail.status);
+        progressWrap.hidden = false;
+
+        const reviewLines = [];
         if (detail.ap_note) {
             reviewLines.push(t('vendor.apNote', { note: detail.ap_note }));
         }
@@ -347,7 +474,7 @@ export function attachInvoiceModalListeners() {
             reviewLines.push(t('vendor.paidVia', { method: detail.payment_method, reference: detail.payment_reference }));
         }
         reviewNote.textContent = reviewLines.join(' · ');
-        reviewNote.hidden = false;
+        reviewNote.hidden = !reviewLines.length;
 
         setModalOpen(true, detail.status === 'rejected' ? 'revision' : 'view');
     });
@@ -383,19 +510,68 @@ export function attachInvoiceModalListeners() {
             body.append(file.apiField, chosen, chosen.name);
         }
 
-        submitButton.disabled = true;
-        try {
-            await apiRequest(
-                isRevision ? `/invoices/${encodeURIComponent(activeInvoice.id)}/resubmit` : '/invoices',
-                { method: 'POST', body }
-            );
-            setModalOpen(false);
-            await loadInvoices();
-        } catch (error) {
-            showMessage(error.message);
-        } finally {
-            submitButton.disabled = false;
-        }
+        confirmedBody = body;
+        confirmModal.querySelector('#invoice-confirmation-message').textContent = isRevision
+            ? t('vendor.confirmRevision', { code: activeInvoice.invoice_code })
+            : t('vendor.confirmMessage');
+        confirmModal.hidden = false;
+        confirmModal.querySelector('.payment-confirmation-cancel').focus();
+    });
+
+    function closeConfirmation() {
+        confirmModal.hidden = true;
+        confirmedBody = null;
+        submitButton.focus();
+    }
+
+    // "Ya, kirim": close the form and start the undo countdown. Only when it runs out
+    // is the invoice sent to the server. "Batalkan" reopens the form as it was.
+    confirmModal.querySelector('.payment-confirmation-accept').addEventListener('click', () => {
+        const body = confirmedBody;
+        const invoice = activeInvoice;
+        const isRevision = invoice?.status === 'rejected';
+        const mode = isRevision ? 'revision' : 'add';
+        confirmModal.hidden = true;
+        confirmedBody = null;
+
+        pendingSubmission = { body, invoice };
+        invoiceButton.disabled = true;
+        setModalOpen(false);
+
+        const reopenForm = (message = '') => {
+            activeInvoice = invoice;
+            setModalOpen(true, mode);
+            showMessage(message);
+        };
+
+        showUndoToast(t('vendor.submittedToast'), {
+            onUndo: () => {
+                pendingSubmission = null;
+                invoiceButton.disabled = false;
+                reopenForm();
+            },
+            onExpire: async () => {
+                try {
+                    await apiRequest(
+                        isRevision ? `/invoices/${encodeURIComponent(invoice.id)}/resubmit` : '/invoices',
+                        { method: 'POST', body }
+                    );
+                    pendingSubmission = null;
+                    invoiceButton.disabled = false;
+                    await loadInvoices();
+                } catch (error) {
+                    // Not sent: give the vendor their form back with the reason.
+                    pendingSubmission = null;
+                    invoiceButton.disabled = false;
+                    reopenForm(error.message);
+                }
+            }
+        });
+    });
+
+    confirmModal.querySelector('.payment-confirmation-cancel').addEventListener('click', closeConfirmation);
+    confirmModal.addEventListener('click', (event) => {
+        if (event.target === confirmModal) closeConfirmation();
     });
 
     invoiceForm.querySelectorAll('input[type="file"]').forEach((fileInput) => {
@@ -405,6 +581,10 @@ export function attachInvoiceModalListeners() {
     });
 
     document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !confirmModal.hidden) {
+            closeConfirmation();
+            return;
+        }
         if (event.key === 'Escape' && document.body.classList.contains('invoice-modal-open')) {
             setModalOpen(false);
         }

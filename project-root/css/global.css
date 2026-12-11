@@ -650,7 +650,7 @@ body.sidebar-open .sidebar {
 
 .invoice-list-header h1 {
     margin: 0;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 400;
 }
 
@@ -658,13 +658,13 @@ body.sidebar-open .sidebar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 85px;
-    height: 23px;
-    padding: 0 12px;
+    min-width: 115px;
+    height: 31px;
+    padding: 0 16px;
     border-radius: 20px;
     background-color: var(--color-success);
     color: #fff;
-    font-size: 10px;
+    font-size: 13.5px;
     white-space: nowrap;
 }
 
@@ -681,14 +681,14 @@ body.sidebar-open .sidebar {
 .invoice-search,
 .invoice-sort {
     min-width: 0;
-    height: 32px;
-    padding: 0 10px;
+    height: 43px;
+    padding: 0 13.5px;
     border: 1px solid transparent;
     border-radius: 6px;
     background-color: #fff;
     color: var(--color-input-text);
     font: inherit;
-    font-size: 12px;
+    font-size: 16px;
 }
 
 .invoice-sort {
@@ -743,9 +743,9 @@ body.sidebar-open .sidebar {
     flex-direction: column;
     justify-content: space-between;
     width: 80%;
-    min-height: 76px;
+    min-height: 102.5px;
     margin: 14px auto 16px;
-    padding: 8px 11px 9px;
+    padding: 11px 15px 12px;
     border: 1px solid transparent;
     border-radius: 12px;
     background-color: var(--color-accent-dark);
@@ -781,14 +781,14 @@ body.sidebar-open .sidebar {
 .invoice-document-number,
 .invoice-card-vendor,
 .invoice-card-bottomline {
-    font-size: 10px;
+    font-size: 13.5px;
     line-height: 1.25;
 }
 
 .invoice-card-status,
 .invoice-card-bottomline strong {
     color: #00C879;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 400;
 }
 
@@ -799,7 +799,7 @@ body.sidebar-open .sidebar {
 }
 
 .invoice-card-bottomline strong {
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .invoice-detail-panel {
@@ -888,7 +888,7 @@ body.sidebar-open .sidebar {
 .treasury-document-number {
     margin: 0 0 5px;
     color: rgb(255 255 255 / 80%);
-    font-size: 10px;
+    font-size: 13.5px;
 }
 
 .treasury-vendor-route {
@@ -896,7 +896,7 @@ body.sidebar-open .sidebar {
     flex-wrap: wrap;
     align-items: center;
     gap: 5px;
-    font-size: clamp(10px, 1.15vw, 13px);
+    font-size: clamp(13.5px, 1.15vw, 17.5px);
 }
 
 .treasury-vendor-route strong {
@@ -907,7 +907,7 @@ body.sidebar-open .sidebar {
 .treasury-po-detail {
     margin: 5px 0 0;
     color: rgb(255 255 255 / 76%);
-    font-size: 8px;
+    font-size: 11px;
     overflow-wrap: anywhere;
 }
 
@@ -921,11 +921,11 @@ body.sidebar-open .sidebar {
 
 .treasury-summary-amount span {
     color: rgb(255 255 255 / 80%);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .treasury-summary-amount strong {
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 500;
     white-space: nowrap;
 }
@@ -940,7 +940,7 @@ body.sidebar-open .sidebar {
 
 .transfer-form h2 {
     margin: 0 0 12px;
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 500;
 }
 
@@ -953,22 +953,22 @@ body.sidebar-open .sidebar {
 .transfer-field > span,
 .transfer-field-label {
     color: rgb(255 255 255 / 88%);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .transfer-field select,
 .transfer-field input {
     width: 100%;
     min-width: 0;
-    height: 30px;
-    padding: 0 10px;
+    height: 40.5px;
+    padding: 0 13.5px;
     border: 0;
     border-radius: 16px;
     outline-offset: 2px;
     background-color: #d9d9d9;
     color: var(--color-input-text);
     font: inherit;
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .transfer-field select {
@@ -982,7 +982,7 @@ body.sidebar-open .sidebar {
 .transfer-feedback {
     display: none;
     margin: 10px 0 0;
-    font-size: 10px;
+    font-size: 13.5px;
     line-height: 1.45;
 }
 
@@ -998,15 +998,15 @@ body.sidebar-open .sidebar {
 }
 
 .transfer-submit-button {
-    min-height: 32px;
-    padding: 0 18px;
+    min-height: 43px;
+    padding: 0 24.5px;
     border: 0;
     border-radius: 18px;
     background-color: var(--color-success);
     color: #fff;
     cursor: pointer;
     font: inherit;
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .transfer-submit-button:hover {
@@ -1170,7 +1170,7 @@ body.sidebar-open .sidebar {
 .invoice-list-empty {
     margin: 24px 16px;
     color: rgb(255 255 255 / 85%);
-    font-size: 12px;
+    font-size: 16px;
     text-align: center;
 }
 
@@ -1187,17 +1187,17 @@ body.sidebar-open .sidebar {
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 11px 13.5px;
     border-radius: 10px;
     background-color: var(--color-accent);
     color: #fff;
-    font-size: 10px;
+    font-size: 13.5px;
     text-decoration: none;
 }
 
 .invoice-doc-link strong {
     display: block;
-    font-size: 11px;
+    font-size: 15px;
 }
 
 .invoice-doc-link span:first-child {
@@ -1222,7 +1222,7 @@ body.sidebar-open .sidebar {
     background-color: #d9d9d9;
     color: var(--color-input-text);
     font: inherit;
-    font-size: 11px;
+    font-size: 15px;
     resize: vertical;
 }
 
