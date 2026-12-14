@@ -1,6 +1,6 @@
 import express from 'express';
 import { query } from '../db.js';
-import { HttpError, requireRole } from '../lib/auth.js';
+import { HttpError, requireLogin, requireRole } from '../lib/auth.js';
 
 // In-app notifications to vendors (stand-in for email). Vendors see their own
 // company's; admins see the full log of everything that was "sent".
@@ -24,6 +24,47 @@ notificationsRouter.get('/', requireRole('vendor', 'admin'), async (req, res) =>
         unread: rows.filter((row) => !row.read_at).length,
         notifications: rows
     });
+});
+
+// ---------------------------------------------------------------------------
+// Inbox: each signed-in user's own messages.
+//   vendor:                 messages about one of their company's invoices
+//                           (Sesuai / Tidak Sesuai / Lunas), newest first.
+//   verification, treasury: nothing yet. Their messages will be added later;
+//   admin                   add a branch to inboxFor() when they exist.
+// (GET / above stays the admin's full notification log.)
+// ---------------------------------------------------------------------------
+
+async function inboxFor(user) {
+    if (user.role === 'vendor') {
+        const { rows } = await query(
+            `SELECT n.id::text, n.kind, n.subject, n.body, n.created_at, n.read_at,
+                    n.invoice_id::text, i.invoice_code, i.status AS invoice_status
+               FROM notifications n
+               JOIN invoices i ON i.id = n.invoice_id
+              WHERE n.company_id = $1
+              ORDER BY n.created_at DESC, n.id DESC
+              LIMIT 300`,
+            [user.company_id]
+        );
+        return { available: true, messages: rows };
+    }
+    return { available: false, messages: [] };
+}
+
+// GET /api/notifications/inbox  -> { available, unread, messages }
+notificationsRouter.get('/inbox', requireLogin, async (req, res) => {
+    const inbox = await inboxFor(req.user);
+    res.json({ ...inbox, unread: inbox.messages.filter((m) => !m.read_at).length });
+});
+
+// POST /api/notifications/read-all  (vendor: every message of their company)
+notificationsRouter.post('/read-all', requireRole('vendor'), async (req, res) => {
+    await query(
+        'UPDATE notifications SET read_at = now() WHERE company_id = $1 AND read_at IS NULL',
+        [req.user.company_id]
+    );
+    res.json({ success: true });
 });
 
 // POST /api/notifications/:id/read  (vendor, own company)

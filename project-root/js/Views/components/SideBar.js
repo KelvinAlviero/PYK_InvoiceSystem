@@ -1,4 +1,7 @@
+import { apiRequest } from '../../authService.js';
 import { t } from '../../i18n.js';
+
+let unreadListener = null;
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -49,8 +52,12 @@ export function SidebarComponent({ user = null, pages = [], activeView = '', onN
 
                 <div class="sidebar-section-label">${t('nav.other')}</div>
                 ${navButton('profile', t('nav.profile'))}
+                <button class="nav-item" type="button" data-view="inbox"
+                    ${activeView === 'inbox' ? 'aria-current="page"' : ''}>
+                    <span>${t('nav.inbox')}</span>
+                    <span class="nav-badge" hidden></span>
+                </button>
                 ${navButton('settings', t('nav.settings'))}
-                <button class="nav-item" type="button" aria-label="${t('nav.notReady', { name: t('nav.inbox') })}" disabled>${t('nav.inbox')}</button>
             </nav>
         </aside>
     `;
@@ -75,6 +82,20 @@ export function SidebarComponent({ user = null, pages = [], activeView = '', onN
 
         // A fresh render always starts closed (the body class survives re-renders).
         setSidebarOpen(false);
+
+        // Unread count next to "Kotak Masuk" (and a dot on the menu button). The inbox
+        // page sends 'inbox:unread' when messages are read, so both stay current.
+        const badge = sidebar.querySelector('.nav-badge');
+        const showUnread = (count) => {
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.hidden = !count;
+            sidebarToggle.classList.toggle('has-unread', count > 0);
+        };
+        // Swap out the previous render's listener so they do not pile up.
+        document.removeEventListener('inbox:unread', unreadListener);
+        unreadListener = (event) => showUnread(event.detail);
+        document.addEventListener('inbox:unread', unreadListener);
+        apiRequest('/notifications/inbox').then((inbox) => showUnread(inbox.unread)).catch(() => {});
 
         sidebarToggle.addEventListener("click", () => {
             setSidebarOpen(sidebarToggle.getAttribute("aria-expanded") !== "true");

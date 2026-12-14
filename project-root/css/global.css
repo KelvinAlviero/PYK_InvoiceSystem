@@ -298,6 +298,41 @@ body {
     color: var(--color-accent);
 }
 
+/* Unread count next to "Kotak Masuk", and a dot on the menu button. */
+.nav-badge {
+    min-width: 22px;
+    margin-left: auto;
+    padding: 2px 7px;
+    border-radius: 11px;
+    background-color: #fff;
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+}
+
+.nav-badge[hidden] {
+    display: none;
+}
+
+.nav-item[aria-current="page"] .nav-badge {
+    background-color: var(--color-accent);
+    color: #fff;
+}
+
+.sidebar-toggle.has-unread::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--color-accent-dark);
+    border-radius: 50%;
+    background-color: #F5C542;
+}
+
 .nav-item:disabled {
     cursor: not-allowed;
     opacity: 0.5;

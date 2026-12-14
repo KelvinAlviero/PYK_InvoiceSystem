@@ -1,6 +1,7 @@
 import { TopBarComponent } from './Views/components/TopBar.js?v=3';
-import { SidebarComponent } from './Views/components/SideBar.js?v=2';
-import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=12';
+import { SidebarComponent } from './Views/components/SideBar.js?v=3';
+import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=13';
+import { InboxView } from './Views/Inbox/InboxView.js';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
 import { LoginView } from './Views/Login/LoginView.js?v=4';
 import { RegistrationView } from './Views/Registration/RegistrationView.js?v=4';
@@ -29,10 +30,10 @@ const roleHomeViews = {
 };
 
 const roleAllowedViews = {
-    vendor: ['user', 'profile', 'settings'],
-    verification: ['ap-verification', 'profile', 'settings'],
-    treasury: ['treasury', 'profile', 'settings'],
-    admin: ['admin', 'user', 'ap-verification', 'treasury', 'profile', 'settings']
+    vendor: ['user', 'inbox', 'profile', 'settings'],
+    verification: ['ap-verification', 'inbox', 'profile', 'settings'],
+    treasury: ['treasury', 'inbox', 'profile', 'settings'],
+    admin: ['admin', 'user', 'ap-verification', 'treasury', 'inbox', 'profile', 'settings']
 };
 
 function getRoleHomeView(role) {
@@ -164,7 +165,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
 
     const sidebar = isLoginView ? null : SidebarComponent({
         user: currentUser,
-        pages: (roleAllowedViews[userRole] ?? []).filter((view) => !['profile', 'settings'].includes(view)),
+        pages: (roleAllowedViews[userRole] ?? []).filter((view) => !['inbox', 'profile', 'settings'].includes(view)),
         activeView,
         onNavigate: (view) => renderApp(view)
     });
@@ -173,6 +174,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
     let verificationView = null;
     let adminView = null;
     let settingsView = null;
+    let inboxView = null;
 
     if (isLoginView) {
         currentView = authMode === 'register'
@@ -182,6 +184,15 @@ function renderApp(activeView = 'user', authMode = 'login') {
     } else if (userRole) {
         if (activeView === 'profile') {
             currentView = UserProfileView(currentUser);
+        } else if (activeView === 'inbox') {
+            // "Lihat tagihan": go to the vendor page and open that invoice there.
+            inboxView = InboxView({
+                onOpenInvoice: (invoiceId) => {
+                    sessionStorage.setItem('pyk-open-invoice', invoiceId);
+                    renderApp('user');
+                }
+            });
+            currentView = inboxView.html;
         } else if (activeView === 'settings') {
             settingsView = SettingsView(settingsNotice);
             settingsNotice = '';
@@ -212,6 +223,7 @@ function renderApp(activeView = 'user', authMode = 'login') {
     treasuryView?.attachListeners();
     verificationView?.attachListeners();
     adminView?.attachListeners();
+    inboxView?.attachListeners();
     settingsView?.attachListeners(() => {
         settingsNotice = t('settings.saved');
         renderApp('settings');

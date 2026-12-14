@@ -319,6 +319,13 @@ export function attachInvoiceModalListeners() {
         try {
             invoices = await apiRequest('/invoices');
             tableBody.innerHTML = renderRows();
+            // Arrived from the inbox's "Lihat tagihan": open that invoice straight away.
+            const openId = sessionStorage.getItem('pyk-open-invoice');
+            if (openId) {
+                sessionStorage.removeItem('pyk-open-invoice');
+                const index = invoices.findIndex((invoice) => invoice.id === openId);
+                tableBody.querySelector(`.table-action[data-invoice-index="${index}"]`)?.click();
+            }
         } catch (error) {
             tableBody.innerHTML = `<tr><td colspan="7">${escapeHtml(t('common.loadFailed', { error: error.message }))}</td></tr>`;
         }
