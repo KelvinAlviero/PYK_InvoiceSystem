@@ -119,6 +119,96 @@
     outline-offset: 2px;
 }
 
+/* The page has three rows here: banner, summary boxes, table. */
+.page-content:has(.vendor-stats) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* Summary boxes between the banner and the table; each one filters the table. */
+.vendor-stats {
+    display: grid;
+    width: min(100%, var(--content-width));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 1.2vw, 16px);
+}
+
+.vendor-stat {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 14px 18px 14px 24px;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--box-radius);
+    background-color: var(--color-accent);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+/* Coloured strip on the left: the same colour as that status in the table. */
+.vendor-stat::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    background-color: var(--color-warning);
+}
+
+.vendor-stat[data-status="paid"]::before {
+    background-color: var(--color-success);
+}
+
+.vendor-stat[data-status="rejected"]::before {
+    background-color: var(--color-danger);
+}
+
+.vendor-stat:hover {
+    background-color: var(--color-accent-dark);
+}
+
+.vendor-stat:active {
+    transform: scale(0.98);
+}
+
+.vendor-stat[aria-pressed="true"] {
+    background-color: var(--color-accent-dark);
+}
+
+.vendor-stat:focus-visible {
+    outline: 3px solid var(--color-accent-dark);
+    outline-offset: 2px;
+}
+
+.vendor-stat-label {
+    font-size: clamp(12px, 1.1vw, 15px);
+    font-weight: 700;
+    opacity: 0.92;
+}
+
+.vendor-stat-count {
+    font-size: clamp(22px, 2.4vw, 32px);
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+
+@media (max-width: 560px) {
+    .vendor-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .vendor-stat {
+        padding: 10px 10px 10px 16px;
+    }
+
+    .vendor-stat::before {
+        width: 5px;
+    }
+}
+
 .center-box {
     width: min(100%, var(--content-width));
     min-height: clamp(220px, 46vh, 560px);
@@ -176,9 +266,10 @@
     font-weight: 700;
 }
 
-/* Status colours: waiting = yellow, Sesuai = default white, Lunas = green,
+/* Status colours: both waiting statuses = yellow, Lunas = green,
    Tidak Sesuai = dark red. Colours live in variables.css. */
-.table-status[data-status="submitted"] {
+.table-status[data-status="submitted"],
+.table-status[data-status="approved"] {
     border-color: var(--color-warning);
     background-color: var(--color-warning);
     color: var(--color-warning-text);

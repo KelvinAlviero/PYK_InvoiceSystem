@@ -6,9 +6,15 @@ import { rupiah } from '../components/invoiceShared.js';
 // "Add new invoice" submits a new one; a rejected ("Tidak Sesuai") invoice can be
 // opened, fixed and resubmitted; everything else opens read-only.
 
+// What vendors see: Menunggu Verifikasi, Menunggu Pembayaran (both yellow), Lunas (green)
+// and Tidak Sesuai (red). "Sesuai" means the same as waiting for payment to a vendor.
 function statusLabel(status) {
-    return t(`status.${status}`);
+    return t(`vendor.status.${status}`);
 }
+
+// The four summary boxes above the table. Clicking one shows only that status;
+// clicking it again (or another box) changes or clears the filter.
+const STAT_BOXES = ['submitted', 'approved', 'paid', 'rejected'];
 
 // File types vendors may upload (the server checks the real contents too).
 const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
@@ -28,6 +34,7 @@ const FILE_FIELDS = [
 ];
 
 let invoices = [];
+let statusFilter = '';
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -56,11 +63,30 @@ function amountForForm(value) {
     return formatAmount(String(Number(value)).replace('.', ','));
 }
 
+function renderStats() {
+    return STAT_BOXES.map((status) => {
+        const count = invoices.filter((invoice) => invoice.status === status).length;
+        return `
+            <button class="vendor-stat" type="button" data-status="${status}" aria-pressed="${statusFilter === status}">
+                <span class="vendor-stat-label">${escapeHtml(t(`vendor.stat.${status}`))}</span>
+                <span class="vendor-stat-count">${count}</span>
+            </button>
+        `;
+    }).join('');
+}
+
 function renderRows() {
     if (!invoices.length) {
         return `<tr><td colspan="7">${escapeHtml(t('vendor.empty'))}</td></tr>`;
     }
-    return invoices.map((invoice, index) => `
+    // data-invoice-index always points into the full list, so filtering does not break "View".
+    const rows = invoices
+        .map((invoice, index) => ({ invoice, index }))
+        .filter(({ invoice }) => !statusFilter || invoice.status === statusFilter);
+    if (!rows.length) {
+        return `<tr><td colspan="7">${escapeHtml(t('vendor.emptyFilter', { status: statusLabel(statusFilter) }))}</td></tr>`;
+    }
+    return rows.map(({ invoice, index }) => `
         <tr>
             <td>${escapeHtml(invoice.invoice_code)}</td>
             <td>${escapeHtml(invoice.branch_name)}</td>
@@ -128,6 +154,9 @@ export function UserView(user = null) {
                 <span class="invoice-button-mark" aria-hidden="true">+</span>
                 <span>${t('vendor.add')}</span>
             </button>
+        </section>
+        <section class="vendor-stats" aria-label="${t('vendor.statsLabel')}">
+            ${renderStats()}
         </section>
         <section class="box center-box" aria-label="${t('vendor.tableCaption')}">
             <div class="invoice-table-wrapper">
@@ -281,6 +310,8 @@ function showUndoToast(message, { onUndo, onExpire }) {
 // Loads the vendor's invoices and wires the table + modal. Call after UserView() is in the page.
 export function attachInvoiceModalListeners() {
     const tableBody = document.querySelector('.invoice-table-body');
+    const statsBox = document.querySelector('.vendor-stats');
+    statusFilter = '';   // every visit starts with all invoices showing
     const invoiceButton = document.querySelector('.invoice-button');
     const modalBackdrop = document.querySelector('.invoice-modal-backdrop');
     const modal = document.querySelector('.invoice-modal');
@@ -318,7 +349,7 @@ export function attachInvoiceModalListeners() {
     async function loadInvoices() {
         try {
             invoices = await apiRequest('/invoices');
-            tableBody.innerHTML = renderRows();
+            showInvoices();
             // Arrived from the inbox's "Lihat tagihan": open that invoice straight away.
             const openId = sessionStorage.getItem('pyk-open-invoice');
             if (openId) {
@@ -330,6 +361,19 @@ export function attachInvoiceModalListeners() {
             tableBody.innerHTML = `<tr><td colspan="7">${escapeHtml(t('common.loadFailed', { error: error.message }))}</td></tr>`;
         }
     }
+
+    function showInvoices() {
+        statsBox.innerHTML = renderStats();
+        tableBody.innerHTML = renderRows();
+    }
+
+    statsBox.addEventListener('click', (event) => {
+        const box = event.target.closest('.vendor-stat');
+        if (!box) return;
+        statusFilter = statusFilter === box.dataset.status ? '' : box.dataset.status;
+        showInvoices();
+        statsBox.querySelector(`.vendor-stat[data-status="${box.dataset.status}"]`)?.focus();
+    });
 
     // Shows the current file (with a link to open it) next to each document input.
     function showExistingFiles(invoiceDetail) {

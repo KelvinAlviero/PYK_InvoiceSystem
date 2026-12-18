@@ -1,6 +1,6 @@
 import { TopBarComponent } from './Views/components/TopBar.js?v=3';
-import { SidebarComponent } from './Views/components/SideBar.js?v=3';
-import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=13';
+import { SidebarComponent } from './Views/components/SideBar.js?v=4';
+import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=15';
 import { InboxView } from './Views/Inbox/InboxView.js';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
 import { LoginView } from './Views/Login/LoginView.js?v=4';
@@ -167,7 +167,11 @@ function renderApp(activeView = 'user', authMode = 'login') {
         user: currentUser,
         pages: (roleAllowedViews[userRole] ?? []).filter((view) => !['inbox', 'profile', 'settings'].includes(view)),
         activeView,
-        onNavigate: (view) => renderApp(view)
+        onNavigate: (view) => renderApp(view),
+        onLogout: async () => {
+            await logout();
+            goToLogin();
+        }
     });
     let currentView = '';
     let treasuryView = null;
