@@ -15,3 +15,339 @@
 .transfer-reject-button:hover:not(:disabled) {
     background: rgb(255 255 255 / 12%);
 }
+
+/* ---- Invoice detail panel ---- */
+
+/* The panel is the size reference for the note box (a quarter of its width). */
+.invoice-detail-panel {
+    container-type: inline-size;
+}
+
+/* Dark red bar: invoice ID on the left, total on the right. */
+.invoice-detail-header.ap-detail-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px clamp(14px, 2vw, 24px);
+    color: #fff;
+}
+
+.ap-header-id {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+}
+
+.ap-header-id strong {
+    font-size: clamp(17px, 1.6vw, 22px);
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.ap-header-id span {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: rgb(255 255 255 / 16%);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ap-header-total {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.ap-header-total span {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.ap-header-total strong {
+    font-size: clamp(17px, 1.6vw, 22px);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* Light red area: PO and invoice numbers, then the facts, then the vendor note. */
+.ap-detail-info {
+    display: grid;
+    gap: 14px;
+    padding-top: 6px;
+}
+
+.ap-detail-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 40px;
+}
+
+.ap-detail-numbers div {
+    display: grid;
+    gap: 2px;
+}
+
+.ap-detail-numbers span {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.ap-detail-numbers strong {
+    font-size: clamp(16px, 1.4vw, 19px);
+    font-weight: 700;
+}
+
+.ap-detail-facts {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: clamp(14px, 1.2vw, 16px);
+}
+
+.ap-detail-facts div {
+    display: flex;
+    gap: 6px;
+}
+
+.ap-detail-facts dt {
+    opacity: 0.8;
+}
+
+.ap-detail-facts dd {
+    margin: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.ap-detail-note {
+    display: grid;
+    gap: 6px;
+    font-size: clamp(14px, 1.2vw, 16px);
+}
+
+.ap-detail-note > span {
+    opacity: 0.8;
+}
+
+/* Fixed-size white box: a quarter of the detail panel wide; long notes scroll inside it. */
+.ap-note-box {
+    box-sizing: border-box;
+    width: 25cqi;
+    min-width: 160px;
+    height: 120px;
+    padding: 10px 12px;
+    overflow-y: auto;
+    border-radius: 10px;
+    background-color: #fff;
+    color: #2b1a1d;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.ap-note-box.is-blank {
+    color: #8a7a7d;
+    font-style: italic;
+}
+
+.ap-note-box:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+/* ---- Document checklist (Verifikasi Dokumen) ---- */
+
+/* One document per line, each in its own red box. */
+.ap-doc-list {
+    display: grid;
+    gap: 8px;
+    margin: 10px 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.ap-doc-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 12px;
+    background-color: var(--color-accent);
+    transition: box-shadow 0.15s ease;
+}
+
+/* White box: document name and file (black text) on the left, red "Buka" on the right. */
+.ap-doc-file {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 7px 7px 13px;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #1d1d1d;
+    transition: background-color 0.15s ease;
+}
+
+.ap-doc-name {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ap-doc-name strong {
+    font-size: 15px;
+}
+
+.ap-doc-name span {
+    overflow: hidden;
+    font-size: 13px;
+    opacity: 0.75;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Ticked: light green. X: light red. */
+.ap-doc-row[data-mark="ok"] .ap-doc-file {
+    background-color: #d4f3e0;
+}
+
+.ap-doc-row[data-mark="bad"] .ap-doc-file {
+    background-color: #fbd5db;
+}
+
+/* "Buka": red button inside the white box. */
+.ap-doc-open {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 16px;
+    border-radius: 8px;
+    background-color: var(--color-accent-dark);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.ap-doc-open:hover {
+    background-color: var(--color-accent);
+}
+
+/* Tick and X buttons. */
+.ap-doc-mark {
+    display: grid;
+    flex-shrink: 0;
+    width: 46px;
+    place-items: center;
+    padding: 0;
+    border: 2px solid rgb(255 255 255 / 70%);
+    border-radius: 8px;
+    background-color: transparent;
+    color: #fff;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ap-doc-mark:hover {
+    background-color: rgb(255 255 255 / 14%);
+}
+
+.ap-doc-mark:active {
+    opacity: 0.7;
+}
+
+.ap-doc-mark.is-ok[aria-pressed="true"] {
+    border-color: var(--color-success);
+    background-color: var(--color-success);
+}
+
+.ap-doc-mark.is-bad[aria-pressed="true"] {
+    border-color: var(--color-danger);
+    background-color: var(--color-danger);
+}
+
+.ap-doc-open:focus-visible,
+.ap-doc-mark:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+/* Rows still to check (or marked wrong) when "Sesuai" was pressed. */
+.ap-doc-row.needs-check {
+    box-shadow: 0 0 0 3px var(--color-warning);
+}
+
+/* Reminder in the confirmation pop-up (Faktur Pajak / Catatan not ticked). */
+.payment-confirmation-dialog .verification-warning {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: #fff4d1;
+    color: var(--color-warning-text);
+    font-weight: 700;
+}
+
+@media (max-width: 520px) {
+    /* Narrow screens: "Buka" moves under the file name, still inside the white box. */
+    .ap-doc-row {
+        gap: 6px;
+        padding: 6px;
+    }
+
+    .ap-doc-file {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px;
+    }
+
+    .ap-doc-name {
+        flex-basis: 100%;
+    }
+
+    .ap-doc-open {
+        flex: 1;
+        justify-content: center;
+        min-height: 34px;
+    }
+
+    .ap-doc-mark {
+        width: 38px;
+    }
+}
+
+/* Hint under the checklist while "Tidak Sesuai" is still locked. */
+.ap-reject-hint {
+    margin: 10px 0 0;
+    color: rgb(255 255 255 / 80%);
+    font-size: 13px;
+}
+
+.ap-reject-hint[hidden] {
+    display: none;
+}
+
+/* Archive (accepted) view: the saved ticks, read-only. */
+.ap-archived .ap-doc-mark:disabled {
+    cursor: default;
+}
+
+.ap-archived .ap-doc-mark:disabled:not([aria-pressed="true"]) {
+    opacity: 0.35;
+}
+
+.ap-archived-line {
+    margin: 6px 0 0;
+    font-size: 14px;
+}

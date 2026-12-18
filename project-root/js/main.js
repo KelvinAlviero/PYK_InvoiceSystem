@@ -1,6 +1,6 @@
 import { TopBarComponent } from './Views/components/TopBar.js?v=3';
 import { SidebarComponent } from './Views/components/SideBar.js?v=4';
-import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=15';
+import { attachInvoiceModalListeners, UserView } from './Views/User/UserView.js?v=17';
 import { InboxView } from './Views/Inbox/InboxView.js';
 import { UserProfileView } from './Views/User/UserProfileView.js?v=2';
 import { LoginView } from './Views/Login/LoginView.js?v=4';
@@ -9,7 +9,7 @@ import { registrationSteps } from './Views/Registration/registrationSteps.js?v=2
 import { collectRegistrationData } from './Views/Registration/registrationState.js';
 import { submitRegistration } from './Views/Registration/registrationService.js';
 import { TreasuryView } from './Views/Treasury/TreasuryView.js?v=5';
-import { VerificationView } from './Views/AP_Verification/APVeriView.js';
+import { VerificationView } from './Views/AP_Verification/APVeriView.js?v=4';
 import { AdminView } from './Views/Admin/AdminView.js';
 import { SettingsView } from './Views/Settings/SettingsView.js';
 import { t } from './i18n.js';

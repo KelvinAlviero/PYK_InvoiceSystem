@@ -7,8 +7,9 @@ import { filePath, removeFolder, saveFile } from '../lib/storage.js';
 import { FILE_KINDS, checkedFile, fileUpload } from '../lib/uploads.js';
 import { BRANCHES } from '../lib/branches.js';
 
-// Invoice flow:  vendor submits -> AP Verification approves / rejects (with a note)
-//                -> vendor fixes + resubmits a rejected one -> Treasury pays approved ones.
+// Invoice flow:  vendor submits -> AP Verification approves / rejects (with a note and a
+//                per-document checklist) -> for a rejected one the vendor sends a NEW invoice
+//                ("Kirim Ulang") -> Treasury pays approved ones.
 //
 // Who may do what:
 //   vendor        submit, resubmit, see their own company's invoices
@@ -31,6 +32,31 @@ const SUBMIT_DOCUMENTS = {
     notesDocument: 'notes'
 };
 const REQUIRED_DOCUMENTS = ['purchaseOrder', 'goodsReceipt', 'supplierInvoice', 'deliveryNote', 'taxInvoice'];
+
+// AP's checklist. These four must be marked (ticked or crossed) before any decision;
+// "Sesuai" needs all four ticked, "Tidak Sesuai" needs at least one document crossed.
+const CHECKED_DOCUMENTS = Object.values(SUBMIT_DOCUMENTS);
+const MUST_CHECK_DOCUMENTS = ['purchase_order', 'goods_receipt', 'supplier_invoice', 'delivery_note'];
+
+// { purchase_order: 'ok', delivery_note: 'bad', ... } -> only known types the invoice has, 'ok' / 'bad'.
+function documentChecks(value, presentTypes) {
+    if (value === undefined || value === null) {
+        return {};
+    }
+    if (typeof value !== 'object' || Array.isArray(value)) {
+        throw new HttpError(400, 'invoices.invalidChecks');
+    }
+    const checks = {};
+    for (const [type, mark] of Object.entries(value)) {
+        if (!CHECKED_DOCUMENTS.includes(type) || !['ok', 'bad'].includes(mark)) {
+            throw new HttpError(400, 'invoices.invalidChecks');
+        }
+        if (presentTypes.includes(type)) {
+            checks[type] = mark;
+        }
+    }
+    return checks;
+}
 
 // Vendors may send PDF, PNG or JPEG (images are cleaned, see lib/uploads.js); Treasury's proof stays PDF.
 const VENDOR_FILE_KINDS = ['pdf', 'png', 'jpeg'];
@@ -68,6 +94,16 @@ function text(body, field, { required = true, max = 200 } = {}) {
         throw new HttpError(400, 'validation.fieldTooLong', { field });
     }
     return value || null;
+}
+
+// Vendor note: at most 255 words (and 2000 characters, so one huge "word" cannot slip past).
+const NOTE_MAX_WORDS = 255;
+function vendorNote(body) {
+    const value = text(body, 'vendorNote', { required: false, max: 2000 });
+    if (value && value.split(/\s+/).length > NOTE_MAX_WORDS) {
+        throw new HttpError(400, 'validation.tooManyWords', { max: NOTE_MAX_WORDS });
+    }
+    return value;
 }
 
 // Rupiah amount: "48500000", "48,500,000", "48.500.000" or "48500000.50".
@@ -130,7 +166,9 @@ async function loadVisibleInvoice(user, id) {
     const params = [idParam(id)];
     const filter = visibilityFilter(user, params);
     const { rows: [invoice] } = await query(
-        `SELECT i.*, i.id::text AS id, c.vendor_code, c.vendor_name, c.company_email
+        `SELECT i.*, i.id::text AS id, c.vendor_code, c.vendor_name, c.company_email,
+                (SELECT n.invoice_code FROM invoices n WHERE n.resubmission_of = i.id) AS resubmitted_as,
+                (SELECT p.invoice_code FROM invoices p WHERE p.id = i.resubmission_of) AS resubmission_of_code
            FROM invoices i JOIN companies c ON c.id = i.company_id
           WHERE i.id = $1 AND ${filter}`,
         params
@@ -173,24 +211,26 @@ async function saveInvoiceDocument(client, invoiceId, documentType, file, storag
 // Read
 // ---------------------------------------------------------------------------
 
-// GET /api/invoices?status=submitted   (status optional; newest first)
+// GET /api/invoices?status=submitted   (status optional, or several: approved,paid; newest first)
 invoicesRouter.get('/', async (req, res) => {
     const params = [];
     const conditions = [visibilityFilter(req.user, params)];
 
     if (req.query.status) {
-        const status = String(req.query.status);
-        if (!STATUSES.includes(status)) {
+        // One status, or several separated by commas (?status=approved,paid).
+        const statuses = String(req.query.status).split(',');
+        if (statuses.some((status) => !STATUSES.includes(status))) {
             throw new HttpError(400, 'error.invalidStatus', { options: STATUSES.join(', ') });
         }
-        params.push(status);
-        conditions.push(`i.status = $${params.length}`);
+        params.push(statuses);
+        conditions.push(`i.status = ANY($${params.length})`);
     }
 
     const { rows } = await query(
         `SELECT i.id::text, i.invoice_code, i.branch_name, i.po_number, i.invoice_number,
                 i.amount::text, i.status, i.revision, i.submitted_at, i.ap_reviewed_at, i.ap_note,
                 i.paid_at, c.vendor_code, c.vendor_name,
+                (SELECT n.invoice_code FROM invoices n WHERE n.resubmission_of = i.id) AS resubmitted_as,
                 (SELECT count(*)::int FROM invoice_documents d
                   WHERE d.invoice_id = i.id AND d.document_type IN
                         ('purchase_order','goods_receipt','supplier_invoice','delivery_note','tax_invoice')
@@ -274,6 +314,9 @@ invoicesRouter.get('/:id', async (req, res) => {
         submitted_at: invoice.submitted_at,
         ap_reviewed_at: invoice.ap_reviewed_at,
         ap_note: invoice.ap_note,
+        ap_checks: invoice.ap_checks ?? {},
+        resubmitted_as: invoice.resubmitted_as,
+        resubmission_of: invoice.resubmission_of_code,
         paid_at: invoice.paid_at,
         payment_method: invoice.payment_method,
         payment_reference: invoice.payment_reference,
@@ -316,7 +359,7 @@ invoicesRouter.post('/', requireRole('vendor'), submissionLimiter, async (req, r
     const fields = {
         branchName: branch(body),
         amount: amount(body),
-        vendorNote: text(body, 'vendorNote', { required: false, max: 1000 })
+        vendorNote: vendorNote(body)
     };
 
     const documents = [];
@@ -372,8 +415,13 @@ invoicesRouter.post('/', requireRole('vendor'), submissionLimiter, async (req, r
     }
 });
 
-// POST /api/invoices/:id/resubmit  (only a rejected invoice of your own company)
-// Any of the submit fields/files may be sent; only those are changed.
+// POST /api/invoices/:id/resubmit  (only a rejected invoice of your own company, once)
+// The rejected invoice stays as it is. A NEW invoice is made from it: new invoice ID,
+// revision + 1, today's submission date, same PO and supplier invoice numbers.
+// Files AP ticked are carried over as they are; files AP crossed must be uploaded again
+// (a crossed optional notes file is simply dropped unless a new one is sent); files AP
+// did not check are carried over unless a new one is sent.
+// Fields: branchName, amount, vendorNote (each defaults to the rejected invoice's value).
 invoicesRouter.post('/:id/resubmit', requireRole('vendor'), submissionLimiter, async (req, res) => {
     await parseSubmitUpload(req, res);
     const body = req.body ?? {};
@@ -381,53 +429,104 @@ invoicesRouter.post('/:id/resubmit', requireRole('vendor'), submissionLimiter, a
     if (current.status !== 'rejected') {
         throw new HttpError(409, 'invoices.onlyRejectedResubmit');
     }
+    if (current.resubmitted_as) {
+        throw new HttpError(409, 'invoices.alreadyResubmitted', { code: current.resubmitted_as });
+    }
 
-    const updates = {
-        branch_name: body.branchName !== undefined ? branch(body, current.branch_name) : current.branch_name,
-        // PO and invoice numbers never change on a revision.
-        po_number: current.po_number,
-        invoice_number: current.invoice_number,
+    const fields = {
+        branchName: body.branchName !== undefined ? branch(body, current.branch_name) : current.branch_name,
         amount: body.amount !== undefined ? amount(body) : current.amount,
-        vendor_note: body.vendorNote !== undefined
-            ? text(body, 'vendorNote', { required: false, max: 1000 })
-            : current.vendor_note
+        vendorNote: body.vendorNote !== undefined ? vendorNote(body) : current.vendor_note
     };
-    const replacements = Object.entries(SUBMIT_DOCUMENTS)
-        .map(([field, documentType]) => ({ documentType, file: checkedFile(req.files, field, VENDOR_FILE_KINDS) }))
-        .filter(({ file }) => file);
+    const checks = current.ap_checks ?? {};
+    const { rows: oldDocuments } = await query(
+        `SELECT document_type, original_name, storage_key, size_bytes
+           FROM invoice_documents WHERE invoice_id = $1 AND document_type <> 'payment_proof'`,
+        [current.id]
+    );
+    const oldByType = new Map(oldDocuments.map((doc) => [doc.document_type, doc]));
 
-    const revision = current.revision + 1;
-    const invoice = await withTransaction(async (client) => {
-        const { rows: [invoice] } = await client.query(
-            `UPDATE invoices
-                SET branch_name = $2, po_number = $3, invoice_number = $4, amount = $5, vendor_note = $6,
-                    status = 'submitted', revision = $7, submitted_at = now(),
-                    ap_reviewed_by = NULL, ap_reviewed_at = NULL, ap_note = NULL
-              WHERE id = $1 AND status = 'rejected'
-          RETURNING id::text, invoice_code, status, revision`,
-            [current.id, updates.branch_name, updates.po_number, updates.invoice_number,
-                updates.amount, updates.vendor_note, revision]
-        );
-        if (!invoice) {
-            throw new HttpError(409, 'invoices.changedConcurrently');
+    const uploads = [];   // new files to save
+    const carried = [];   // old files reused as they are
+    for (const [field, documentType] of Object.entries(SUBMIT_DOCUMENTS)) {
+        const old = oldByType.get(documentType);
+        const mark = checks[documentType];
+        if (mark === 'ok' && old) {
+            carried.push(old);   // accepted: kept, cannot be swapped
+            continue;
         }
-        // New file names per revision, so earlier versions stay on disk for the record.
-        for (const { documentType, file } of replacements) {
-            await saveInvoiceDocument(client, current.id, documentType, file,
-                `invoices/${current.id}/r${revision}-${documentType}`);
+        const file = checkedFile(req.files, field, VENDOR_FILE_KINDS);
+        if (file) {
+            uploads.push({ documentType, file });
+        } else if (old && mark !== 'bad') {
+            carried.push(old);
+        } else if (REQUIRED_DOCUMENTS.includes(field)) {
+            throw new HttpError(400, 'validation.missingDocument', { field });
         }
-        await addEvent(client, current.id, req.user.id, 'resubmitted', updates.vendor_note);
-        return invoice;
-    });
+    }
 
-    res.json({ success: true, invoice, replacedDocuments: replacements.map((r) => r.documentType) });
+    let folder = null;
+    try {
+        const invoice = await withTransaction(async (client) => {
+            // Lock the rejected invoice so two resubmissions cannot both get through.
+            const { rows: [locked] } = await client.query(
+                `SELECT id FROM invoices WHERE id = $1 AND status = 'rejected'
+                    AND NOT EXISTS (SELECT 1 FROM invoices n WHERE n.resubmission_of = $1)
+                  FOR UPDATE`,
+                [current.id]
+            );
+            if (!locked) {
+                throw new HttpError(409, 'invoices.changedConcurrently');
+            }
+            const { rows: [vendor] } = await client.query(
+                `UPDATE companies SET invoice_seq = invoice_seq + 1
+                  WHERE id = $1 RETURNING short_code, invoice_seq`,
+                [req.user.company_id]
+            );
+            const { rows: [invoice] } = await client.query(
+                `INSERT INTO invoices (company_id, submitted_by, branch_name, po_number, invoice_number, amount, vendor_note,
+                                      revision, resubmission_of, invoice_code)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+                         to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') || '-' || $10)
+                 RETURNING id::text, invoice_code, status, revision`,
+                [req.user.company_id, req.user.id, fields.branchName, current.po_number, current.invoice_number,
+                    fields.amount, fields.vendorNote, current.revision + 1, current.id,
+                    invoiceSuffix(vendor.short_code, vendor.invoice_seq)]
+            );
+            folder = `invoices/${invoice.id}`;
+            // Carried-over files point at the same stored file; nothing is copied or deleted.
+            for (const doc of carried) {
+                await client.query(
+                    `INSERT INTO invoice_documents (invoice_id, document_type, original_name, storage_key, size_bytes)
+                     VALUES ($1, $2, $3, $4, $5)`,
+                    [invoice.id, doc.document_type, doc.original_name, doc.storage_key, doc.size_bytes]
+                );
+            }
+            for (const { documentType, file } of uploads) {
+                await saveInvoiceDocument(client, invoice.id, documentType, file, `${folder}/r${invoice.revision}-${documentType}`);
+            }
+            await addEvent(client, invoice.id, req.user.id, 'resubmitted', fields.vendorNote);
+            return invoice;
+        });
+        res.status(201).json({
+            success: true,
+            invoice,
+            keptDocuments: carried.map((doc) => doc.document_type),
+            newDocuments: uploads.map((u) => u.documentType)
+        });
+    } catch (error) {
+        if (folder) {
+            await removeFolder(folder).catch(() => {});
+        }
+        throw error;
+    }
 });
 
 // ---------------------------------------------------------------------------
 // AP Verification: approve ("Sesuai") or reject ("Tidak Sesuai")
 // ---------------------------------------------------------------------------
 
-// POST /api/invoices/:id/verify  { decision: 'approve' | 'reject', note }
+// POST /api/invoices/:id/verify  { decision: 'approve' | 'reject', note, checks: { doc_type: 'ok' | 'bad' } }
 invoicesRouter.post('/:id/verify', requireRole('verification'), async (req, res) => {
     const decision = String(req.body?.decision ?? '');
     const note = String(req.body?.note ?? '').trim().slice(0, 1000) || null;
@@ -440,14 +539,32 @@ invoicesRouter.post('/:id/verify', requireRole('verification'), async (req, res)
     }
     const status = decision === 'approve' ? 'approved' : 'rejected';
 
+    // The checklist rules, checked here too so they cannot be skipped.
+    const { rows: present } = await query(
+        'SELECT document_type FROM invoice_documents WHERE invoice_id = $1',
+        [idParam(req.params.id)]
+    );
+    const presentTypes = present.map((row) => row.document_type);
+    const checks = documentChecks(req.body?.checks, presentTypes);
+    const mustCheck = MUST_CHECK_DOCUMENTS.filter((type) => presentTypes.includes(type));
+    if (mustCheck.some((type) => !checks[type])) {
+        throw new HttpError(400, 'invoices.checksIncomplete');
+    }
+    if (decision === 'approve' && mustCheck.some((type) => checks[type] !== 'ok')) {
+        throw new HttpError(400, 'invoices.approveNeedsTicks');
+    }
+    if (decision === 'reject' && !Object.values(checks).includes('bad')) {
+        throw new HttpError(400, 'invoices.rejectNeedsCross');
+    }
+
     const invoice = await withTransaction(async (client) => {
         // Only a submitted invoice can be decided, so two reviewers cannot overwrite each other.
         const { rows: [invoice] } = await client.query(
             `UPDATE invoices
-                SET status = $2, ap_reviewed_by = $3, ap_reviewed_at = now(), ap_note = $4
+                SET status = $2, ap_reviewed_by = $3, ap_reviewed_at = now(), ap_note = $4, ap_checks = $5
               WHERE id = $1 AND status = 'submitted'
           RETURNING id, id::text AS id_text, invoice_code, company_id, po_number, amount, status, ap_note`,
-            [idParam(req.params.id), status, req.user.id, note]
+            [idParam(req.params.id), status, req.user.id, note, JSON.stringify(checks)]
         );
         if (!invoice) {
             throw new HttpError(409, 'invoices.notAwaitingVerification');
@@ -464,7 +581,8 @@ invoicesRouter.post('/:id/verify', requireRole('verification'), async (req, res)
             await notify(client, invoice, 'invoice_rejected',
                 `[TIDAK SESUAI] Tagihan ${invoice.invoice_code} / PO ${invoice.po_number} perlu revisi`,
                 `Tagihan ${invoice.invoice_code} (PO ${invoice.po_number}) dinyatakan TIDAK SESUAI.\n\n`
-                + `Catatan revisi dari AP: ${note}\n\nSilakan perbaiki dokumen dan submit ulang melalui portal.`);
+                + `Catatan revisi dari AP: ${note}\n\nBuka tagihan ini di portal untuk melihat dokumen mana yang `
+                + 'ditolak, lalu tekan "Kirim Ulang" untuk membuat tagihan baru.');
         }
         return invoice;
     });

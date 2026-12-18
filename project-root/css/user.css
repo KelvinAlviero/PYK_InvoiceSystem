@@ -786,3 +786,80 @@ body.invoice-modal-open .invoice-modal {
         transition-duration: 0.01ms;
     }
 }
+
+/* Word counter under the vendor note (max 255 words). */
+.vendor-note-words {
+    justify-self: end;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.8;
+}
+
+.vendor-note-words.is-full {
+    color: var(--color-warning);
+    font-weight: 700;
+    opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   AP's checklist on the vendor's files: green = accepted, red = rejected.
+   In "Kirim Ulang" a red file turns green again once a new file is chosen.
+   --------------------------------------------------------------------------- */
+.file-field-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.file-mark {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.file-mark[hidden] {
+    display: none;
+}
+
+.file-field.mark-ok {
+    background-color: #9BE3A2;
+}
+
+.file-field.mark-ok .file-mark {
+    background-color: var(--color-success);
+    color: #fff;
+}
+
+.file-field.mark-bad {
+    background-color: #F6B7C1;
+}
+
+.file-field.mark-bad .file-mark {
+    background-color: var(--color-danger);
+    color: #fff;
+}
+
+.file-field.mark-bad.has-new-file {
+    background-color: #9BE3A2;
+}
+
+/* Accepted files can't be swapped in "Kirim Ulang". */
+.file-field.mark-ok input[type="file"]:disabled {
+    display: none;
+}
+
+.invoice-resubmit-start {
+    background-color: var(--color-accent);
+    color: #fff;
+}
+
+.invoice-resubmit-start:active {
+    opacity: 0.6;
+}
+
+.invoice-resubmit-start[hidden] {
+    display: none;
+}

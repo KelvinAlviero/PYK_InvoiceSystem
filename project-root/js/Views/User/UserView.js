@@ -34,6 +34,8 @@ const FILE_FIELDS = [
 ];
 
 let invoices = [];
+// The note may be at most 255 words (the server checks this too).
+const NOTE_MAX_WORDS = 255;
 let statusFilter = '';
 
 function escapeHtml(value) {
@@ -93,9 +95,11 @@ function renderRows() {
             <td>${escapeHtml(invoice.po_number)}</td>
             <td>${rupiah(invoice.amount)}</td>
             <td><span class="table-status" data-status="${escapeHtml(invoice.status)}">${escapeHtml(statusLabel(invoice.status))}</span></td>
-            <td>${escapeHtml(invoice.status === 'rejected' ? invoice.ap_note : (invoice.revision > 1 ? t('common.revision', { n: invoice.revision }) : '-'))}</td>
+            <td>${escapeHtml(invoice.status === 'rejected'
+                ? (invoice.resubmitted_as ? t('vendor.resubmittedAs', { code: invoice.resubmitted_as }) : invoice.ap_note)
+                : (invoice.revision > 1 ? t('common.revision', { n: invoice.revision }) : '-'))}</td>
             <td><button class="table-action" type="button" data-invoice-index="${index}">
-                ${invoice.status === 'rejected' ? t('vendor.revise') : t('vendor.view')}
+                ${invoice.status === 'rejected' && !invoice.resubmitted_as ? t('vendor.revise') : t('vendor.view')}
             </button></td>
         </tr>
     `).join('');
@@ -221,14 +225,18 @@ export function UserView(user = null) {
                         <p class="auto-number-help" id="auto-number-help">${t('vendor.autoNumberHelp')}</p>
                         <label>
                             ${t('vendor.note')}
-                            <input type="text" name="vendor-note" maxlength="1000">
+                            <input type="text" name="vendor-note" maxlength="2000" aria-describedby="vendor-note-words">
+                            <span class="vendor-note-words" id="vendor-note-words">${t('vendor.noteWords', { count: 0, max: NOTE_MAX_WORDS })}</span>
                         </label>
                     </fieldset>
                     <fieldset class="invoice-documents">
                         <legend>${t('vendor.documents')}</legend>
                         ${FILE_FIELDS.map((file) => `
-                            <label class="file-field">
-                                ${escapeHtml(t(`vendor.file.${file.name}`))}
+                            <label class="file-field" data-doc-type="${file.type}">
+                                <span class="file-field-title">
+                                    ${escapeHtml(t(`vendor.file.${file.name}`))}
+                                    <span class="file-mark" hidden></span>
+                                </span>
                                 <input type="file" name="${file.name}" accept="${ACCEPTED_FILES}" ${file.required ? 'required' : ''}>
                             </label>
                         `).join('')}
@@ -237,6 +245,7 @@ export function UserView(user = null) {
                 <p class="invoice-form-message" role="alert" hidden></p>
                 <div class="invoice-form-actions">
                     <button class="invoice-cancel" type="button">${t('common.cancel')}</button>
+                    <button class="invoice-resubmit-start" type="button" hidden>${t('vendor.resubmit')}</button>
                     <button class="invoice-submit" type="submit">${t('vendor.submit')}</button>
                 </div>
             </form>
@@ -319,6 +328,7 @@ export function attachInvoiceModalListeners() {
     const cancelButton = document.querySelector('.invoice-cancel');
     const invoiceForm = document.querySelector('.invoice-form');
     const submitButton = document.querySelector('.invoice-submit');
+    const resubmitStartButton = document.querySelector('.invoice-resubmit-start');
     const modalTitle = document.querySelector('#invoice-modal-title');
     const reviewNote = document.querySelector('.invoice-form-review');
     const formMessage = document.querySelector('.invoice-form-message');
@@ -326,11 +336,12 @@ export function attachInvoiceModalListeners() {
     const confirmModal = document.querySelector('#invoice-confirmation-modal');
 
     if (!tableBody || !invoiceButton || !modalBackdrop || !modal || !closeButton || !cancelButton
-        || !invoiceForm || !submitButton || !modalTitle || !reviewNote || !formMessage || !progressWrap || !confirmModal) {
+        || !invoiceForm || !submitButton || !resubmitStartButton || !modalTitle || !reviewNote || !formMessage || !progressWrap || !confirmModal) {
         return;
     }
 
     let activeInvoice = null;
+    let formMode = 'add';           // 'add' | 'view' | 'resubmit'
     let pendingSubmission = null;   // set while the undo countdown runs
     let confirmedBody = null;       // the form data waiting for "Ya, kirim"
 
@@ -376,13 +387,22 @@ export function attachInvoiceModalListeners() {
     });
 
     // Shows the current file (with a link to open it) next to each document input.
+    // AP's ticks show as green ("Diterima") and crosses as red ("Ditolak") on each file.
     function showExistingFiles(invoiceDetail) {
         const documents = new Map((invoiceDetail?.documents ?? []).map((doc) => [doc.document_type, doc]));
+        const checks = invoiceDetail?.ap_checks ?? {};
         FILE_FIELDS.forEach((file) => {
             const field = invoiceForm.elements[file.name].closest('.file-field');
             const doc = documents.get(file.type);
+            const mark = doc ? checks[file.type] : undefined;
+            const badge = field.querySelector('.file-mark');
             field.querySelector('.file-name')?.remove();
-            field.classList.toggle('file-selected', Boolean(doc));
+            field.classList.toggle('file-selected', Boolean(doc) && !mark);
+            field.classList.toggle('mark-ok', mark === 'ok');
+            field.classList.toggle('mark-bad', mark === 'bad');
+            field.classList.remove('has-new-file');
+            badge.hidden = !mark;
+            badge.textContent = mark === 'ok' ? t('vendor.fileAccepted') : mark === 'bad' ? t('vendor.fileRejected') : '';
             if (invoiceDetail) {
                 const fileName = document.createElement(doc ? 'a' : 'span');
                 fileName.className = 'file-name';
@@ -397,24 +417,36 @@ export function attachInvoiceModalListeners() {
         });
     }
 
+    // add: new invoice. view: read-only (a rejected one offers "Kirim Ulang").
+    // resubmit: a new invoice made from a rejected one; files AP ticked are locked in,
+    // crossed ones must be uploaded again, unchecked ones may be swapped.
     function setModalMode(mode) {
+        formMode = mode;
         const isAddMode = mode === 'add';
-        const isRevisionMode = mode === 'revision';
-        const isReadOnly = !isAddMode && !isRevisionMode;
+        const isResubmitMode = mode === 'resubmit';
+        const isReadOnly = mode === 'view';
+        const checks = activeInvoice?.ap_checks ?? {};
+        const hasFile = new Set((activeInvoice?.documents ?? []).map((doc) => doc.document_type));
 
         modalTitle.textContent = isAddMode
             ? t('vendor.modal.add')
-            : isRevisionMode ? t('vendor.modal.revise') : t('vendor.modal.view');
+            : isResubmitMode ? t('vendor.modal.resubmit') : t('vendor.modal.view');
         submitButton.hidden = isReadOnly;
-        submitButton.textContent = isRevisionMode ? t('vendor.resubmit') : t('vendor.submit');
+        submitButton.textContent = isResubmitMode ? t('vendor.resubmit') : t('vendor.submit');
         cancelButton.textContent = isReadOnly ? t('common.close') : t('common.cancel');
+        resubmitStartButton.hidden = !(isReadOnly && activeInvoice?.status === 'rejected' && !activeInvoice.resubmitted_as);
 
         invoiceForm.querySelectorAll('input, select').forEach((input) => {
             input.disabled = isReadOnly;
             if (input.type === 'file') {
-                // New invoices need the 5 required PDFs; a revision only uploads what changed.
                 const file = FILE_FIELDS.find((f) => f.name === input.name);
-                input.required = isAddMode && file.required;
+                const mark = hasFile.has(file.type) ? checks[file.type] : undefined;
+                if (isResubmitMode) {
+                    input.disabled = mark === 'ok';
+                    input.required = file.required && (mark === 'bad' || !hasFile.has(file.type));
+                } else {
+                    input.required = isAddMode && file.required;
+                }
             }
         });
     }
@@ -477,6 +509,7 @@ export function attachInvoiceModalListeners() {
             return; // finish (or undo) the one being sent first
         }
         invoiceForm.reset();
+        updateNoteWords();
         showNumbers('…', '…');
         apiRequest('/invoices/next-numbers')
             .then((next) => showNumbers(next.poNumber, next.invoiceNumber))
@@ -513,11 +546,13 @@ export function attachInvoiceModalListeners() {
         }
 
         invoiceForm.reset();
+        updateNoteWords();
         activeInvoice = detail;
         setBranchOptions(detail.branch_name);
         invoiceForm.elements.price.value = amountForForm(detail.amount);
         showNumbers(detail.po_number, detail.invoice_number);
         invoiceForm.elements['vendor-note'].value = detail.vendor_note ?? '';
+        updateNoteWords();
         showExistingFiles(detail);
 
         progressWrap.innerHTML = renderProgress(detail.status);
@@ -533,13 +568,31 @@ export function attachInvoiceModalListeners() {
         reviewNote.textContent = reviewLines.join(' · ');
         reviewNote.hidden = !reviewLines.length;
 
-        setModalOpen(true, detail.status === 'rejected' ? 'revision' : 'view');
+        if (detail.resubmitted_as) {
+            reviewLines.push(t('vendor.resubmittedAs', { code: detail.resubmitted_as }));
+            reviewNote.textContent = reviewLines.join(' · ');
+            reviewNote.hidden = false;
+        }
+        setModalOpen(true, 'view');
+    });
+
+    // "Kirim Ulang" on a rejected invoice: the same form becomes a new invoice.
+    resubmitStartButton.addEventListener('click', () => {
+        if (!activeInvoice || activeInvoice.status !== 'rejected' || activeInvoice.resubmitted_as) {
+            return;
+        }
+        progressWrap.hidden = true;
+        reviewNote.textContent = t('vendor.resubmitHelp');
+        reviewNote.hidden = false;
+        setModalMode('resubmit');
+        showMessage('');
+        invoiceForm.querySelector('select:not([disabled]), input:not([disabled])')?.focus();
     });
 
     invoiceForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const isRevision = activeInvoice?.status === 'rejected';
-        if (activeInvoice && !isRevision) {
+        const isRevision = formMode === 'resubmit';
+        if (formMode === 'view') {
             return;
         }
         if (!invoiceForm.reportValidity()) {
@@ -552,8 +605,9 @@ export function attachInvoiceModalListeners() {
             body.append(apiName, formName === 'price' ? amountForApi(value) : value);
         }
         for (const file of FILE_FIELDS) {
-            const chosen = invoiceForm.elements[file.name].files[0];
-            if (!chosen) {
+            const input = invoiceForm.elements[file.name];
+            const chosen = input.files[0];
+            if (!chosen || input.disabled) {
                 continue;
             }
             if (!/\.(pdf|png|jpe?g)$/i.test(chosen.name)) {
@@ -586,8 +640,8 @@ export function attachInvoiceModalListeners() {
     confirmModal.querySelector('.payment-confirmation-accept').addEventListener('click', () => {
         const body = confirmedBody;
         const invoice = activeInvoice;
-        const isRevision = invoice?.status === 'rejected';
-        const mode = isRevision ? 'revision' : 'add';
+        const mode = formMode;
+        const isRevision = mode === 'resubmit';
         confirmModal.hidden = true;
         confirmedBody = null;
 
@@ -598,6 +652,10 @@ export function attachInvoiceModalListeners() {
         const reopenForm = (message = '') => {
             activeInvoice = invoice;
             setModalOpen(true, mode);
+            if (isRevision) {
+                reviewNote.textContent = t('vendor.resubmitHelp');
+                reviewNote.hidden = false;
+            }
             showMessage(message);
         };
 
@@ -631,9 +689,27 @@ export function attachInvoiceModalListeners() {
         if (event.target === confirmModal) closeConfirmation();
     });
 
+    // Word limit on the note: anything past 255 words is cut off as you type or paste.
+    const noteInput = invoiceForm.elements['vendor-note'];
+    const noteWords = invoiceForm.querySelector('.vendor-note-words');
+    function updateNoteWords() {
+        const words = noteInput.value.trim().split(/\s+/).filter(Boolean);
+        if (words.length > NOTE_MAX_WORDS) {
+            // Keep the text exactly as typed up to the end of word 255.
+            const match = noteInput.value.match(new RegExp(`^\\s*(?:\\S+\\s+){${NOTE_MAX_WORDS - 1}}\\S+`));
+            noteInput.value = match ? match[0] : words.slice(0, NOTE_MAX_WORDS).join(' ');
+        }
+        const count = Math.min(words.length, NOTE_MAX_WORDS);
+        noteWords.textContent = t('vendor.noteWords', { count, max: NOTE_MAX_WORDS });
+        noteWords.classList.toggle('is-full', count >= NOTE_MAX_WORDS);
+    }
+    noteInput.addEventListener('input', updateNoteWords);
+
     invoiceForm.querySelectorAll('input[type="file"]').forEach((fileInput) => {
         fileInput.addEventListener('change', () => {
-            fileInput.closest('.file-field')?.classList.toggle('file-selected', fileInput.files.length > 0);
+            const field = fileInput.closest('.file-field');
+            field?.classList.toggle('file-selected', fileInput.files.length > 0 && !field.classList.contains('mark-ok'));
+            field?.classList.toggle('has-new-file', fileInput.files.length > 0);
         });
     });
 

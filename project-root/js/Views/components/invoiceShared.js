@@ -64,8 +64,9 @@ export function renderInvoiceCard(invoice, index, statusText) {
 }
 
 // Search + sort bar at the top of the AP / Treasury list. Add a sort by adding an
-// <option> here and a matching entry in SORTS below.
-export function renderListControls() {
+// <option> here and a matching entry in SORTS below. extraOptions: [{ value, label }]
+// for page-specific views (AP adds "(Diterima)", its archive).
+export function renderListControls({ extraOptions = [] } = {}) {
     return `
         <div class="invoice-list-controls">
             <input class="invoice-search" type="search" autocomplete="off"
@@ -75,6 +76,7 @@ export function renderListControls() {
                 <option value="date-desc">${t('list.sort.dateNewest')}</option>
                 <option value="branch">${t('list.sort.branch')}</option>
                 <option value="revision">${t('list.sort.revision')}</option>
+                ${extraOptions.map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join('')}
             </select>
         </div>
     `;
