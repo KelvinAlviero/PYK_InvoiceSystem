@@ -20,7 +20,7 @@ export const invoicesRouter = express.Router();
 invoicesRouter.use(requireLogin);
 
 export const STATUSES = ['submitted', 'rejected', 'approved', 'paid'];
-export const PAYMENT_METHODS = ['RTGS/SKN', 'BI-FAST', 'Giro/Cek'];
+export const PAYMENT_METHODS = ['RTGS/SKN', 'BI-FAST', 'Virtual Account', 'Giro/Cek'];
 
 // form field name -> invoice_documents.document_type
 const SUBMIT_DOCUMENTS = {

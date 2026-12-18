@@ -5,18 +5,21 @@ import {
     renderListControls, rupiah
 } from '../components/invoiceShared.js';
 
-// Treasury: invoices AP marked SESUAI ("Siap Dibayar"), oldest first. The sort menu also
-// has "(Lunas)", the archive of paid invoices, and "(Draf)", only those in a payment draft. Treasury sees the
+// Treasury: invoices AP marked SESUAI ("Siap Dibayar"), oldest first. Three boxes on top
+// (Belum dibayar, Draf, Lunas) count and filter the list; Lunas is the archive of paid ones.
+// With no box chosen the list shows everything still to pay (Belum dibayar + Draf). Treasury sees the
 // invoice's details (not its documents) and opens the payment window from it. One
 // payment can cover several invoices of the same supplier and branch; it can be saved
 // as a draft ("Simpan draf") or paid at once ("Bayar dan Kirim").
 
 // Values must match the API (PAYMENT_METHODS in server/routes/invoices.js).
-const PAYMENT_METHODS = ['RTGS/SKN', 'BI-FAST', 'Giro/Cek'];
+const PAYMENT_METHODS = ['RTGS/SKN', 'BI-FAST', 'Virtual Account', 'Giro/Cek'];
 const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
 let treasuryInvoices = [];   // every approved and paid invoice from the API
 let visible = [];             // the ones shown, after search + sort
+let statusFilter = '';        // '' | 'unpaid' | 'draft' | 'paid' (the box that is pressed)
+const STAT_BOXES = ['unpaid', 'draft', 'paid'];
 
 // Dark red bar above the details: invoice ID on the left, total on the right
 // (same look as AP Verification; the styles live in ap-verification.css).
@@ -192,16 +195,14 @@ const TRASH_ICON = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 
 
 export function TreasuryView() {
     const html = `
-        <section class="invoice-layout" aria-label="${t('tr.ariaLabel')}">
+        <section class="invoice-layout tr-layout" aria-label="${t('tr.ariaLabel')}">
+            <div class="tr-stats vendor-stats" role="group" aria-label="${t('tr.statsLabel')}"></div>
             <section class="invoice-list-panel" aria-labelledby="ready-invoices-title">
                 <header class="invoice-list-header">
                     <h1 id="ready-invoices-title">${t('tr.title')}</h1>
                     <span class="invoice-count">${t('common.invoiceCount', { count: '...' })}</span>
                 </header>
-                ${renderListControls({ extraOptions: [
-                    { value: 'paid', label: t('tr.paidOption') },
-                    { value: 'drafts', label: t('tr.draftOption') }
-                ] })}
+                ${renderListControls()}
 
                 <div class="invoice-list" aria-label="${t('tr.listLabel')}">
                     <p class="invoice-list-empty">${t('common.loading')}</p>
@@ -526,27 +527,32 @@ export function TreasuryView() {
         const detailBody = document.querySelector('.invoice-detail-body');
         if (!list || !count || !detailBody) return;
 
-        // Default: everything still to pay. "(Lunas)": the paid archive, earliest payment
-        // first. "(Draf)": only invoices in a payment draft.
+        // The boxes: counts, and which one is pressed.
+        const stats = document.querySelector('.tr-stats');
+        if (stats) {
+            stats.innerHTML = STAT_BOXES.map((kind) => `
+                <button class="vendor-stat" type="button" data-status="${kind}" aria-pressed="${statusFilter === kind}">
+                    <span class="vendor-stat-label">${escapeHtml(t(`tr.cardStatus.${kind}`))}</span>
+                    <span class="vendor-stat-count">${treasuryInvoices.filter((invoice) => cardStatus(invoice) === kind).length}</span>
+                </button>
+            `).join('');
+        }
+
         const controls = getControls();
-        const view = ['paid', 'drafts'].includes(controls.sort) ? controls.sort : 'open';
-        const source = treasuryInvoices.filter((invoice) => (
-            view === 'paid' ? invoice.status === 'paid'
-                : view === 'drafts' ? invoice.status === 'approved' && invoice.payment_id
-                    : invoice.status === 'approved'
-        ));
+        const source = treasuryInvoices.filter((invoice) => (statusFilter
+            ? cardStatus(invoice) === statusFilter
+            : invoice.status === 'approved'));
         const title = document.querySelector('#ready-invoices-title');
-        if (title) title.textContent = t({ open: 'tr.title', paid: 'tr.paidListTitle', drafts: 'tr.draftListTitle' }[view]);
-        visible = filterAndSortInvoices(source, view === 'open'
-            ? { ...controls, dateField: 'ap_reviewed_at' }
-            : { query: controls.query, sort: 'date-asc', dateField: view === 'paid' ? 'paid_at' : 'ap_reviewed_at' });
+        if (title) title.textContent = statusFilter ? t(`tr.cardStatus.${statusFilter}`) : t('tr.title');
+        // Paid invoices are dated by their payment, the rest by AP's approval.
+        visible = filterAndSortInvoices(source, { ...controls, dateField: statusFilter === 'paid' ? 'paid_at' : 'ap_reviewed_at' });
         count.textContent = t('common.invoiceCount', { count: visible.length });
         list.innerHTML = visible.length
             ? visible.map((invoice, index) => {
                 const kind = cardStatus(invoice);
                 return renderInvoiceCard(invoice, index, t(`tr.cardStatus.${kind}`), kind);
             }).join('')
-            : `<p class="invoice-list-empty">${source.length ? t('list.noMatch') : t({ open: 'tr.empty', paid: 'tr.paidEmpty', drafts: 'tr.draftEmpty' }[view])}</p>`;
+            : `<p class="invoice-list-empty">${source.length ? t('list.noMatch') : t({ '': 'tr.empty', unpaid: 'tr.empty', paid: 'tr.paidEmpty', draft: 'tr.draftEmpty' }[statusFilter])}</p>`;
 
         const invoiceCards = list.querySelectorAll('.invoice-card[data-invoice-index]');
         invoiceCards.forEach((invoiceCard) => {
@@ -592,19 +598,21 @@ export function TreasuryView() {
 
     function attachListeners() {
         const panel = document.querySelector('.invoice-list-panel');
-        // Switching between the lists clears the detail panel; typing in the search does not.
-        let lastView = 'open';
-        if (panel) getControls = attachListControls(panel, () => {
-            const sort = getControls().sort;
-            const view = ['paid', 'drafts'].includes(sort) ? sort : 'open';
-            if (view !== lastView) {
-                lastView = view;
-                const detailBody = document.querySelector('.invoice-detail-body');
-                detailBody.classList.remove('has-payment-form');
-                detailBody.innerHTML = `<p class="empty-detail-message">${escapeHtml(t('tr.choose'))}</p>`;
-                clearDetailHeader();
-            }
+        if (panel) getControls = attachListControls(panel, renderInvoices);
+
+        // A status box shows only that status; pressing it again shows everything to pay.
+        // Changing the filter clears the detail panel.
+        statusFilter = '';
+        document.querySelector('.tr-stats')?.addEventListener('click', (event) => {
+            const box = event.target.closest('.vendor-stat');
+            if (!box) return;
+            statusFilter = statusFilter === box.dataset.status ? '' : box.dataset.status;
+            const detailBody = document.querySelector('.invoice-detail-body');
+            detailBody.classList.remove('has-payment-form');
+            detailBody.innerHTML = `<p class="empty-detail-message">${escapeHtml(t('tr.choose'))}</p>`;
+            clearDetailHeader();
             renderInvoices();
+            document.querySelector(`.tr-stats .vendor-stat[data-status="${box.dataset.status}"]`)?.focus();
         });
         paymentModal = attachPaymentModal();
         loadInvoices();

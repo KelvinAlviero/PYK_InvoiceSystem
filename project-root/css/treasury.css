@@ -2,6 +2,24 @@
    The list/detail layout it shares with AP Verification is in global.css, and the
    detail header/info styles (ap-detail-*) are in ap-verification.css. */
 
+/* ---- Status boxes above the list (Belum dibayar, Draf, Lunas) ----
+   Same look as the vendor's summary boxes (.vendor-stat in user.css). */
+.invoice-layout.tr-layout {
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: clamp(14px, 2.2vh, 22px);
+}
+
+.tr-stats.vendor-stats {
+    grid-column: 1 / -1;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Strip colours: Belum dibayar yellow (the default), Lunas green, Draf white. */
+.tr-stats .vendor-stat[data-status="draft"]::before {
+    background-color: #fff;
+}
+
 /* ---- Detail panel: "Tambah pembayaran" box ---- */
 .tr-pay-box p {
     margin: 0 0 14px;
