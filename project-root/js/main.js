@@ -8,7 +8,7 @@ import { RegistrationView } from './Views/Registration/RegistrationView.js?v=4';
 import { registrationSteps } from './Views/Registration/registrationSteps.js?v=2';
 import { collectRegistrationData } from './Views/Registration/registrationState.js';
 import { submitRegistration } from './Views/Registration/registrationService.js';
-import { TreasuryView } from './Views/Treasury/TreasuryView.js?v=5';
+import { TreasuryView } from './Views/Treasury/TreasuryView.js?v=7';
 import { VerificationView } from './Views/AP_Verification/APVeriView.js?v=4';
 import { AdminView } from './Views/Admin/AdminView.js';
 import { SettingsView } from './Views/Settings/SettingsView.js';

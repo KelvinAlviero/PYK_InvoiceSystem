@@ -47,12 +47,13 @@ export function renderDocumentLinks(documents) {
 }
 
 // The left-hand card used by both lists.
-export function renderInvoiceCard(invoice, index, statusText) {
+// statusKind (optional) adds data-status to the status text so a page can colour it.
+export function renderInvoiceCard(invoice, index, statusText, statusKind = '') {
     return `
         <button class="invoice-card" type="button" data-invoice-index="${index}" aria-pressed="false">
             <span class="invoice-card-topline">
                 <span class="invoice-document-number">${escapeHtml(invoice.invoice_code)}</span>
-                <span class="invoice-card-status">${escapeHtml(statusText)}</span>
+                <span class="invoice-card-status" ${statusKind ? `data-status="${escapeHtml(statusKind)}"` : ''}>${escapeHtml(statusText)}</span>
             </span>
             <span class="invoice-card-vendor">${escapeHtml(invoice.vendor_name)} · ${escapeHtml(invoice.branch_name)}</span>
             <span class="invoice-card-bottomline">

@@ -9,6 +9,7 @@ import { securityHeaders } from './lib/securityHeaders.js';
 import { authRouter } from './routes/auth.js';
 import { invoicesRouter } from './routes/invoices.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { paymentsRouter } from './routes/payments.js';
 import { regionsRouter } from './routes/regions.js';
 import { usersRouter } from './routes/users.js';
 import { vendorsRouter } from './routes/vendors.js';
@@ -37,6 +38,7 @@ api.use('/vendors', vendorsRouter);
 api.use('/users', usersRouter);
 api.use('/invoices', invoicesRouter);
 api.use('/notifications', notificationsRouter);
+api.use('/payments', paymentsRouter);
 
 api.use((_req, _res, next) => next(new HttpError(404, 'error.notFound')));
 

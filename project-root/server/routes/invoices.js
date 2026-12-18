@@ -76,16 +76,15 @@ const submissionLimiter = rateLimit({
 });
 
 const parseSubmitUpload = fileUpload(Object.keys(SUBMIT_DOCUMENTS));
-const parsePaymentUpload = fileUpload(['paymentProof']);
 
-function idParam(value) {
+export function idParam(value) {
     if (!/^\d+$/.test(value)) {
         throw new HttpError(400, 'error.invalidId');
     }
     return value;
 }
 
-function text(body, field, { required = true, max = 200 } = {}) {
+export function text(body, field, { required = true, max = 200 } = {}) {
     const value = String(body?.[field] ?? '').trim();
     if (required && !value) {
         throw new HttpError(400, 'validation.missingField', { field });
@@ -146,7 +145,7 @@ function supplierInvoiceNumber(number) {
 
 const JAKARTA_YEAR = "extract(year FROM now() AT TIME ZONE 'Asia/Jakarta')::int";
 
-function formatRupiah(value) {
+export function formatRupiah(value) {
     return `Rp ${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
 }
 
@@ -179,14 +178,14 @@ async function loadVisibleInvoice(user, id) {
     return invoice;
 }
 
-async function addEvent(client, invoiceId, actorId, action, note = null) {
+export async function addEvent(client, invoiceId, actorId, action, note = null) {
     await client.query(
         'INSERT INTO invoice_events (invoice_id, actor_id, action, note) VALUES ($1, $2, $3, $4)',
         [invoiceId, actorId, action, note]
     );
 }
 
-async function notify(client, invoice, kind, subject, body) {
+export async function notify(client, invoice, kind, subject, body) {
     await client.query(
         'INSERT INTO notifications (company_id, invoice_id, kind, subject, body) VALUES ($1, $2, $3, $4, $5)',
         [invoice.company_id, invoice.id, kind, subject, body]
@@ -231,6 +230,7 @@ invoicesRouter.get('/', async (req, res) => {
                 i.amount::text, i.status, i.revision, i.submitted_at, i.ap_reviewed_at, i.ap_note,
                 i.paid_at, c.vendor_code, c.vendor_name,
                 (SELECT n.invoice_code FROM invoices n WHERE n.resubmission_of = i.id) AS resubmitted_as,
+                i.payment_id::text AS payment_id,
                 (SELECT count(*)::int FROM invoice_documents d
                   WHERE d.invoice_id = i.id AND d.document_type IN
                         ('purchase_order','goods_receipt','supplier_invoice','delivery_note','tax_invoice')
@@ -590,56 +590,4 @@ invoicesRouter.post('/:id/verify', requireRole('verification'), async (req, res)
     res.json({ success: true, invoice: { id: invoice.id_text, invoice_code: invoice.invoice_code, status: invoice.status } });
 });
 
-// ---------------------------------------------------------------------------
-// Treasury: pay an approved invoice
-// ---------------------------------------------------------------------------
-
-// POST /api/invoices/:id/pay  (multipart) paymentMethod, paymentReference, paidToAccount (1|2), paymentProof? (PDF)
-invoicesRouter.post('/:id/pay', requireRole('treasury'), async (req, res) => {
-    await parsePaymentUpload(req, res);
-    const body = req.body ?? {};
-    const paymentMethod = String(body.paymentMethod ?? '');
-    const paymentReference = text(body, 'paymentReference', { max: 100 });
-    const paidToAccount = Number(body.paidToAccount);
-    const proof = checkedFile(req.files, 'paymentProof', ['pdf']);
-
-    if (!PAYMENT_METHODS.includes(paymentMethod)) {
-        throw new HttpError(400, 'invoices.invalidPaymentMethod', { options: PAYMENT_METHODS.join(', ') });
-    }
-    if (![1, 2].includes(paidToAccount)) {
-        throw new HttpError(400, 'invoices.invalidAccount');
-    }
-
-    const invoice = await withTransaction(async (client) => {
-        const { rows: [invoice] } = await client.query(
-            `UPDATE invoices
-                SET status = 'paid', paid_by = $2, paid_at = now(),
-                    payment_method = $3, payment_reference = $4, paid_to_account = $5
-              WHERE id = $1 AND status = 'approved'
-          RETURNING id, id::text AS id_text, invoice_code, company_id, po_number, amount, status`,
-            [idParam(req.params.id), req.user.id, paymentMethod, paymentReference, paidToAccount]
-        );
-        if (!invoice) {
-            throw new HttpError(409, 'invoices.notReadyForPayment');
-        }
-
-        const { rows: [bank] } = await client.query(
-            'SELECT bank_name, account_number, account_holder FROM bank_accounts WHERE company_id = $1 AND account_index = $2',
-            [invoice.company_id, paidToAccount]
-        );
-        if (proof) {
-            await saveInvoiceDocument(client, invoice.id, 'payment_proof', proof, `invoices/${invoice.id}/payment_proof`);
-        }
-        await addEvent(client, invoice.id, req.user.id, 'paid', `${paymentMethod} - ref ${paymentReference}`);
-        await notify(client, invoice, 'invoice_paid',
-            `[LUNAS] Pembayaran tagihan ${invoice.invoice_code} / PO ${invoice.po_number}`,
-            `Pembayaran tagihan ${invoice.invoice_code} (PO ${invoice.po_number}) sebesar ${formatRupiah(invoice.amount)} `
-            + `telah BERHASIL DITRANSFER.\n\nMetode: ${paymentMethod}\nNo. Referensi Bank: ${paymentReference}\n`
-            + (bank ? `Rekening tujuan: ${bank.bank_name} ${bank.account_number} a.n. ${bank.account_holder}\n` : '')
-            + (proof ? '\nBukti transfer terlampir di detail tagihan.' : ''));
-        return invoice;
-    });
-
-    res.json({ success: true, invoice: { id: invoice.id_text, invoice_code: invoice.invoice_code, status: invoice.status } });
-});
-
+// Treasury pays through /api/payments (several invoices of one vendor and branch at once).
